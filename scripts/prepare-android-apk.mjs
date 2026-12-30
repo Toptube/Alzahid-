@@ -603,6 +603,7 @@ public class ZahedBackgroundAudioService extends Service {
     private LinearLayout tasbihBeadSwatchesRow;
     private TextView tasbihWirdTab;
     private TextView tasbihChallengeTab;
+    private LinearLayout tasbihModeRow;
     private TextView tasbihModeHeartTab;
     private TextView tasbihModeBeadTab;
     private final Runnable hideTasbihPreviewRunnable = () -> {
@@ -759,11 +760,17 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
+    private static boolean isExternalJewelAllowedByVisibility(SharedPreferences prefs) {
+        String mode = prefs.getString("native_orb_visibility_mode", "background_only");
+        return !"in_app_only".equals(mode);
+    }
+
     public static void ensureStarted(Context ctx) {
         SharedPreferences prefs = ctx.getSharedPreferences("zahed_native_prefs", Context.MODE_PRIVATE);
         boolean wantBg = prefs.getBoolean("bg_service_enabled", false) || isBackgroundAudioActive;
         boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
             && !prefs.getBoolean("floating_jewel_user_disabled", false)
+            && isExternalJewelAllowedByVisibility(prefs)
             && Settings.canDrawOverlays(ctx);
 
         if (!wantBg && !wantJewel) {
@@ -976,7 +983,8 @@ public class ZahedBackgroundAudioService extends Service {
             SharedPreferences prefs = ctx.getSharedPreferences("zahed_native_prefs", Context.MODE_PRIVATE);
             boolean wantBg = prefs.getBoolean("bg_service_enabled", false);
             boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
-                && !prefs.getBoolean("floating_jewel_user_disabled", false);
+                && !prefs.getBoolean("floating_jewel_user_disabled", false)
+                && isExternalJewelAllowedByVisibility(prefs);
             if (!wantBg && !wantJewel) return;
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -1220,7 +1228,10 @@ public class ZahedBackgroundAudioService extends Service {
         boolean wantBg = prefs.getBoolean("bg_service_enabled", false) || nativePlayerPlaying || nativePlayerPreparing;
         boolean userDisabledJewel = prefs.getBoolean("floating_jewel_user_disabled", false);
         boolean canOverlay = Settings.canDrawOverlays(this);
-        boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false) && !userDisabledJewel && canOverlay;
+        boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
+            && !userDisabledJewel
+            && isExternalJewelAllowedByVisibility(prefs)
+            && canOverlay;
 
         dockedOnLeft = prefs.getBoolean("jewel_on_left", false);
         savedYRatio = prefs.getFloat("jewel_y_ratio", 0.72f);
@@ -1401,7 +1412,7 @@ public class ZahedBackgroundAudioService extends Service {
 
     private void syncForegroundVisibility(boolean inForeground) {
         if (jewelRoot == null) return;
-        if (inForeground || !isJewelOverlayActive || temporarilyHiddenUntilNextOpen) {
+        if (inForeground || !isJewelOverlayActive || temporarilyHiddenUntilNextOpen || !isExternalJewelAllowedByVisibility(getPrefs())) {
             mainHandler.removeCallbacks(idleDockRunnable);
             closeCapsuleAndMenu();
             hideDismissZone();
@@ -2883,8 +2894,9 @@ public class ZahedBackgroundAudioService extends Service {
         wirdChallengeRow.addView(tasbihChallengeTab);
         card.addView(wirdChallengeRow);
 
-        // Mode Switcher Row: Heart Mode vs Beads Mode
+        // Mode Switcher Row: Heart Mode vs Beads Mode (Wird mode only)
         LinearLayout modeRow = new LinearLayout(this);
+        tasbihModeRow = modeRow;
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout.LayoutParams modeRowLp = new LinearLayout.LayoutParams(
@@ -3441,13 +3453,16 @@ public class ZahedBackgroundAudioService extends Service {
                 tasbihChallengeBanner.setVisibility(View.GONE);
             } else if (isNativeSalawatActive(tasbihDhikrIdx)) {
                 tasbihChallengeBanner.setVisibility(View.VISIBLE);
-                tasbihChallengeBanner.setText("★ تحدي المليون صلاة ﷺ: " + salawatChallengeCount + " / " + salawatChallengeTarget);
+                tasbihChallengeBanner.setText("تحدي المليون صلاة ﷺ: " + salawatChallengeCount + " / " + salawatChallengeTarget);
             } else if (isNativeIstighfarActive(tasbihDhikrIdx)) {
                 tasbihChallengeBanner.setVisibility(View.VISIBLE);
-                tasbihChallengeBanner.setText("★ تحدي المليون استغفار: " + istighfarChallengeCount + " / " + istighfarChallengeTarget);
+                tasbihChallengeBanner.setText("تحدي المليون استغفار: " + istighfarChallengeCount + " / " + istighfarChallengeTarget);
             } else {
                 tasbihChallengeBanner.setVisibility(View.GONE);
             }
+        }
+        if (tasbihModeRow != null) {
+            tasbihModeRow.setVisibility(tasbihChallengeMode ? View.GONE : View.VISIBLE);
         }
         if (tasbihTotalView != null) {
             tasbihTotalView.setText(tasbihChallengeMode ? ("الهدف: " + activeTarget) : ("الإجمالي: " + tasbihTotal));
@@ -5434,7 +5449,8 @@ public class ZahedBackgroundAudioService extends Service {
             SharedPreferences prefs = getPrefs();
             boolean wantBg = prefs.getBoolean("bg_service_enabled", false);
             boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
-                && !prefs.getBoolean("floating_jewel_user_disabled", false);
+                && !prefs.getBoolean("floating_jewel_user_disabled", false)
+                && isExternalJewelAllowedByVisibility(prefs);
             shouldRevive = wantBg || wantJewel;
         } catch (Exception ignored) {
         }
@@ -6415,11 +6431,12 @@ public class ZahedNativePlugin extends Plugin {
         boolean microphone = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
 
         boolean userDisabledJewel = prefs.getBoolean("floating_jewel_user_disabled", false);
+        boolean externalAllowedByVisibility = !"in_app_only".equals(prefs.getString("native_orb_visibility_mode", "background_only"));
         boolean bgSaved = prefs.getBoolean("bg_service_enabled", false);
         boolean jewelSaved = prefs.getBoolean("floating_jewel_enabled", false);
 
         // Auto-heal service on status check if permissions are already granted!
-        if (overlay && !userDisabledJewel && (jewelSaved || !prefs.contains("floating_jewel_enabled"))) {
+        if (overlay && !userDisabledJewel && externalAllowedByVisibility && (jewelSaved || !prefs.contains("floating_jewel_enabled"))) {
             prefs.edit()
                 .putBoolean("bg_service_enabled", true)
                 .putBoolean("floating_jewel_enabled", true)
@@ -6432,7 +6449,7 @@ public class ZahedNativePlugin extends Plugin {
         }
 
         boolean bgActive = ZahedBackgroundAudioService.isBackgroundAudioActive || bgSaved;
-        boolean jewelActive = overlay && !userDisabledJewel && (ZahedBackgroundAudioService.isJewelOverlayActive || jewelSaved);
+        boolean jewelActive = overlay && !userDisabledJewel && externalAllowedByVisibility && (ZahedBackgroundAudioService.isJewelOverlayActive || jewelSaved);
 
         String nativeVersionName = "";
         try {
@@ -6640,6 +6657,12 @@ public class ZahedNativePlugin extends Plugin {
             float yr = yrObj != null ? yrObj : 0.72f;
             ed.putFloat("jewel_y_ratio", Math.max(0.08f, Math.min(0.88f, yr)));
         }
+        if (hasCallKey(call, "orbVisibilityMode")) {
+            String vm = call.getString("orbVisibilityMode", "background_only");
+            if ("always".equals(vm) || "in_app_only".equals(vm) || "background_only".equals(vm)) {
+                ed.putString("native_orb_visibility_mode", vm);
+            }
+        }
         if (hasCallKey(call, "darkMode")) {
             ed.putBoolean("native_theme_dark", Boolean.TRUE.equals(call.getBoolean("darkMode", false)));
         }
@@ -6675,6 +6698,7 @@ public class ZahedNativePlugin extends Plugin {
         if (p.contains("native_istighfar_challenge_target")) ret.put("istighfarChallengeTarget", p.getInt("native_istighfar_challenge_target", 1000000));
         if (p.contains("jewel_on_left")) ret.put("jewelOnLeft", p.getBoolean("jewel_on_left", false));
         if (p.contains("jewel_y_ratio")) ret.put("jewelYRatio", p.getFloat("jewel_y_ratio", 0.72f));
+        if (p.contains("native_orb_visibility_mode")) ret.put("orbVisibilityMode", p.getString("native_orb_visibility_mode", "background_only"));
         if (p.contains("native_theme_dark")) ret.put("darkMode", p.getBoolean("native_theme_dark", false));
         call.resolve(ret);
     }

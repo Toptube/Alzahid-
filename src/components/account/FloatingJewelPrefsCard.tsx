@@ -23,11 +23,13 @@ import {
   saveZahidOrbPrefs,
   subscribeZahidOrbPrefs,
   type ZahidOrbPrefs,
+  type ZahidOrbVisibilityMode,
 } from '../../lib/zahidOrbSettings';
 import {
   syncNativeFavoriteRadioStations,
   syncNativeFavoriteReciters,
 } from '../../lib/nativeAndroidAdhanBridge';
+import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
 
 interface ReciterOptionItem {
   id: string;
@@ -148,6 +150,14 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
     if (favRecitersPayload.length > 0) {
       void syncNativeFavoriteReciters(favRecitersPayload);
     }
+
+    scheduleUnifiedPrefsNativeSync(
+      {
+        mushafNightMode: next.mushafThemeMode === 'night',
+        orbVisibilityMode: next.visibilityMode,
+      },
+      120
+    );
   };
 
   const toggleStation = (stationId: string) => {
@@ -275,6 +285,79 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
           {savedToast}
         </div>
       )}
+
+      {/* Visibility Mode: Always / In-App Only / Outside Only */}
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-2.5">
+        <div className="text-xs font-extrabold text-[var(--text-primary)]">
+          {isAr ? 'مكان ظهور الجوهرة' : 'Jewel Visibility'}
+        </div>
+        <div
+          role="radiogroup"
+          aria-label={isAr ? 'مكان ظهور الجوهرة' : 'Jewel Visibility'}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+        >
+          {(
+            [
+              {
+                id: 'always' as ZahidOrbVisibilityMode,
+                labelAr: 'دايماً',
+                labelEn: 'Always',
+                descAr: 'تظهر داخل التطبيق وفوق التطبيقات الأخرى.',
+                descEn: 'Shows inside the app and over other apps.',
+              },
+              {
+                id: 'in_app_only' as ZahidOrbVisibilityMode,
+                labelAr: 'جوه التطبيق بس',
+                labelEn: 'In-App Only',
+                descAr: 'تظهر داخل الزاهد فقط وتختفي خارج التطبيق.',
+                descEn: 'Shows inside Al-Zahid only, hidden outside.',
+              },
+              {
+                id: 'background_only' as ZahidOrbVisibilityMode,
+                labelAr: 'برّه بس',
+                labelEn: 'Outside Only',
+                descAr: 'تظهر فوق التطبيقات الأخرى وتختفي داخل التطبيق.',
+                descEn: 'Shows over other apps only, hidden in-app.',
+              },
+            ] as const
+          ).map((opt) => {
+            const selected = prefs.visibilityMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() =>
+                  commitPrefs(
+                    { ...prefs, visibilityMode: opt.id },
+                    isAr
+                      ? `تم ضبط ظهور الجوهرة على: ${opt.labelAr}.`
+                      : `Jewel visibility set to: ${opt.labelEn}.`
+                  )
+                }
+                className={`rounded-xl border p-3 text-start space-y-1 cursor-pointer transition-colors ${
+                  selected
+                    ? 'border-[var(--accent-gold)] bg-emerald-600/12 dark:bg-emerald-500/15 text-[var(--text-primary)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                    {isAr ? opt.labelAr : opt.labelEn}
+                  </span>
+                  {selected && (
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  )}
+                </div>
+                <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                  {isAr ? opt.descAr : opt.descEn}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Tabs: Favorite Radio Channels vs Preferred Reciters */}
       <div className="flex flex-wrap items-center justify-between gap-2">

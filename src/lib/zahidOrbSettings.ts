@@ -41,7 +41,7 @@ export const ZAHID_ORB_MINIMIZED_EVENT = 'zahed:orb-minimized-changed';
 
 export const DEFAULT_ZAHID_ORB_PREFS: ZahidOrbPrefs = {
   enabled: true,
-  visibilityMode: 'always',
+  visibilityMode: 'background_only',
   minimizeToOrbOnClose: true,
   persistentBackgroundMode: true,
   mushafThemeMode: 'day',
@@ -93,7 +93,7 @@ export function loadZahidOrbPrefs(): ZahidOrbPrefs {
       parsed.visibilityMode === 'in_app_only' ||
       parsed.visibilityMode === 'background_only'
         ? parsed.visibilityMode
-        : 'always';
+        : DEFAULT_ZAHID_ORB_PREFS.visibilityMode;
     const minimizeToOrbOnClose =
       typeof parsed.minimizeToOrbOnClose === 'boolean' ? parsed.minimizeToOrbOnClose : true;
     const persistentBackgroundMode =

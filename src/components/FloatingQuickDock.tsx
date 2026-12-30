@@ -1392,6 +1392,7 @@ export const FloatingQuickDock: React.FC = () => {
         mushafReciterId: selectedReciterId,
         mushafFontSp: miniMushafFontSize,
         mushafNightMode: orbPrefs.mushafThemeMode === 'night',
+        orbVisibilityMode: orbPrefs.visibilityMode,
         radioStationId:
           radioTrack?.stationId && !radioTrack.stationId.includes(':')
             ? radioTrack.stationId
@@ -1413,6 +1414,7 @@ export const FloatingQuickDock: React.FC = () => {
     selectedReciterId,
     miniMushafFontSize,
     orbPrefs.mushafThemeMode,
+    orbPrefs.visibilityMode,
     radioTrack?.stationId,
     miniTasbih.count,
     miniTasbih.total,
@@ -1923,7 +1925,7 @@ export const FloatingQuickDock: React.FC = () => {
   }, [orbPos]);
 
   // SAFE conditional returns — strictly AFTER all hooks!
-  if (!orbPrefs.enabled) {
+  if (!orbPrefs.enabled || orbPrefs.visibilityMode === 'background_only') {
     return null;
   }
   const isInsideQuranMushaf = route.view === 'encyclopedia' && route.slug === 'quran';
@@ -3372,31 +3374,33 @@ export const FloatingQuickDock: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Mode Switcher: Heart Mode vs Beads Mode */}
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'heart' }))}
-                    className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
-                      miniTasbih.mode === 'heart'
-                        ? 'bg-[#d4af37] text-[#071e22] shadow'
-                        : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
-                    }`}
-                  >
-                    {isAr ? '♥ القلب' : '♥ Heart'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'beads' }))}
-                    className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
-                      miniTasbih.mode === 'beads'
-                        ? 'bg-emerald-600 text-white shadow'
-                        : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
-                    }`}
-                  >
-                    {isAr ? '◉ السبحة' : '◉ Beads'}
-                  </button>
-                </div>
+                {/* Mode Switcher: Heart Mode vs Beads Mode (Wird mode only) */}
+                {!isChallengeTab && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'heart' }))}
+                      className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                        miniTasbih.mode === 'heart'
+                          ? 'bg-[#d4af37] text-[#071e22] shadow'
+                          : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                      }`}
+                    >
+                      {isAr ? '♥ القلب' : '♥ Heart'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'beads' }))}
+                      className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                        miniTasbih.mode === 'beads'
+                          ? 'bg-emerald-600 text-white shadow'
+                          : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                      }`}
+                    >
+                      {isAr ? '◉ السبحة' : '◉ Beads'}
+                    </button>
+                  </div>
+                )}
 
                 {/* Inline Clamped Multi-Select & Custom Tasbih Picker (Wird mode only) */}
                 <div className="space-y-1.5">

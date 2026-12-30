@@ -205,6 +205,11 @@ export const UNIFIED_PREFS_KEY_MAP = {
     webField: 'mushafThemeMode',
     androidKey: 'native_mushaf_night',
   },
+  orbVisibilityMode: {
+    webKey: 'zahed_orb_prefs_v1',
+    webField: 'visibilityMode',
+    androidKey: 'native_orb_visibility_mode',
+  },
   radioStationId: {
     webKey: 'zahed_last_radio_station_v1',
     androidKey: 'native_radio_station_id',
@@ -259,6 +264,7 @@ export interface UnifiedNativePrefsPayload {
   istighfarChallengeTarget?: number;
   jewelOnLeft?: boolean;
   jewelYRatio?: number;
+  orbVisibilityMode?: 'always' | 'in_app_only' | 'background_only';
   darkMode?: boolean;
 }
 
@@ -303,6 +309,18 @@ export function readUnifiedPrefsFromWeb(): UnifiedNativePrefsPayload {
       if (parsed && typeof parsed.mushafThemeMode === 'string') {
         payload.mushafNightMode = parsed.mushafThemeMode === 'night';
       }
+      if (
+        parsed &&
+        (parsed.visibilityMode === 'always' ||
+          parsed.visibilityMode === 'in_app_only' ||
+          parsed.visibilityMode === 'background_only')
+      ) {
+        payload.orbVisibilityMode = parsed.visibilityMode;
+      } else {
+        payload.orbVisibilityMode = 'background_only';
+      }
+    } else {
+      payload.orbVisibilityMode = 'background_only';
     }
   } catch {
     // ignore
@@ -454,10 +472,24 @@ export function applyUnifiedPrefsToWeb(nativePrefs: Partial<UnifiedNativePrefsPa
   }
 
   try {
-    if (typeof nativePrefs.mushafNightMode === 'boolean') {
+    if (
+      typeof nativePrefs.mushafNightMode === 'boolean' ||
+      nativePrefs.orbVisibilityMode === 'always' ||
+      nativePrefs.orbVisibilityMode === 'in_app_only' ||
+      nativePrefs.orbVisibilityMode === 'background_only'
+    ) {
       const existingRaw = window.localStorage.getItem(UNIFIED_PREFS_KEY_MAP.mushafNightMode.webKey);
       const existing = existingRaw ? JSON.parse(existingRaw) : {};
-      existing.mushafThemeMode = nativePrefs.mushafNightMode ? 'night' : 'day';
+      if (typeof nativePrefs.mushafNightMode === 'boolean') {
+        existing.mushafThemeMode = nativePrefs.mushafNightMode ? 'night' : 'day';
+      }
+      if (
+        nativePrefs.orbVisibilityMode === 'always' ||
+        nativePrefs.orbVisibilityMode === 'in_app_only' ||
+        nativePrefs.orbVisibilityMode === 'background_only'
+      ) {
+        existing.visibilityMode = nativePrefs.orbVisibilityMode;
+      }
       window.localStorage.setItem(
         UNIFIED_PREFS_KEY_MAP.mushafNightMode.webKey,
         JSON.stringify(existing)
