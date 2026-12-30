@@ -33,6 +33,8 @@ import {
   type QuranOfflineAudioBucketSnapshot,
   type QuranScriptId,
 } from '../../lib/quranOfflineService';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 interface QuranOfflineDownloadModalProps {
   lang: 'ar' | 'en';
@@ -90,12 +92,13 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
     }
   };
 
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(true);
+  useContainedScroll(bodyScrollRef, true);
+
   useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     void handleVerifySavedAudio();
     return () => {
-      document.body.style.overflow = prev;
       abortRef.current?.abort();
     };
   }, []);
@@ -211,7 +214,7 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
         </header>
 
         {/* Simple, Calm 4-Dropdown Configuration Body */}
-        <div className="flex-1 overflow-y-auto zahed-scroll-contain p-4 sm:p-5 space-y-4">
+        <div ref={bodyScrollRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-4 sm:p-5 space-y-4">
           {/* Device Offline Status Strip */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="inline-flex items-center gap-2 text-[var(--text-primary)] font-semibold min-w-0">

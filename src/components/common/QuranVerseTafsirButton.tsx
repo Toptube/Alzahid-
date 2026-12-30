@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpenText, Loader2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import { formatDigits } from '../../lib/arabicDigits';
 import { SpeakArabicButton } from './SpeakArabicButton';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 interface QuranVerseTafsirButtonProps {
   surah: number;
@@ -170,6 +172,9 @@ export const QuranVerseTafsirButton: React.FC<QuranVerseTafsirButtonProps> = ({
   const ui = TAFSIR_UI[locale] || TAFSIR_UI.en;
 
   const [open, setOpen] = useState(false);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(modalScrollRef, open);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<VerseMeaningResponse | null>(null);
 
@@ -280,8 +285,9 @@ export const QuranVerseTafsirButton: React.FC<QuranVerseTafsirButtonProps> = ({
           onClick={() => setOpen(false)}
         >
           <div
+            ref={modalScrollRef}
             dir={isAr ? 'rtl' : 'ltr'}
-            className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl p-5 sm:p-6 space-y-4"
+            className="w-full max-w-xl max-h-[85vh] overflow-y-auto zahed-scroll-contain rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

@@ -7,6 +7,12 @@ let skipRestoreOnUnlock = false;
 let prevBodyOverflow = '';
 let prevHtmlOverflow = '';
 let prevBodyOverscroll = '';
+let prevHtmlOverscroll = '';
+let prevBodyPosition = '';
+let prevBodyTop = '';
+let prevBodyLeft = '';
+let prevBodyRight = '';
+let prevBodyWidth = '';
 
 function currentLocationKey(): string {
   if (typeof window === 'undefined') return '';
@@ -28,13 +34,29 @@ function lockDocumentScroll(): void {
     savedScrollY = window.scrollY || window.pageYOffset || 0;
     lockedLocationKey = currentLocationKey();
     skipRestoreOnUnlock = false;
-    prevBodyOverflow = document.body.style.overflow;
-    prevHtmlOverflow = document.documentElement.style.overflow;
-    prevBodyOverscroll = document.body.style.overscrollBehavior;
 
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'none';
+    const html = document.documentElement;
+    const body = document.body;
+
+    prevHtmlOverflow = html.style.overflow;
+    prevHtmlOverscroll = html.style.overscrollBehavior;
+    prevBodyOverflow = body.style.overflow;
+    prevBodyOverscroll = body.style.overscrollBehavior;
+    prevBodyPosition = body.style.position;
+    prevBodyTop = body.style.top;
+    prevBodyLeft = body.style.left;
+    prevBodyRight = body.style.right;
+    prevBodyWidth = body.style.width;
+
+    html.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    body.style.position = 'fixed';
+    body.style.top = `-${savedScrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
   }
   activeScrollLockCount += 1;
 }
@@ -44,30 +66,44 @@ function unlockDocumentScroll(): void {
   if (activeScrollLockCount <= 0) return;
   activeScrollLockCount -= 1;
   if (activeScrollLockCount === 0) {
-    document.documentElement.style.overflow = prevHtmlOverflow;
-    document.body.style.overflow = prevBodyOverflow;
-    document.body.style.overscrollBehavior = prevBodyOverscroll;
+    const html = document.documentElement;
+    const body = document.body;
+
+    html.style.overflow = prevHtmlOverflow;
+    html.style.overscrollBehavior = prevHtmlOverscroll;
+    body.style.overflow = prevBodyOverflow;
+    body.style.overscrollBehavior = prevBodyOverscroll;
+    body.style.position = prevBodyPosition;
+    body.style.top = prevBodyTop;
+    body.style.left = prevBodyLeft;
+    body.style.right = prevBodyRight;
+    body.style.width = prevBodyWidth;
 
     const routeChanged = currentLocationKey() !== lockedLocationKey;
+    const prevScrollBehavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+
     if (skipRestoreOnUnlock || routeChanged) {
       skipRestoreOnUnlock = false;
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      window.scrollTo(0, 0);
       requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        window.scrollTo(0, 0);
+        html.style.scrollBehavior = prevScrollBehavior;
       });
       return;
     }
 
-    // Same route: keep scroll position intact on mobile Safari/Chrome
-    if (Math.abs((window.scrollY || 0) - savedScrollY) > 4) {
-      window.scrollTo(0, savedScrollY);
-    }
+    window.scrollTo(0, savedScrollY);
+    requestAnimationFrame(() => {
+      html.style.scrollBehavior = prevScrollBehavior;
+    });
   }
 }
 
 /**
  * Reference-counted background scroll lock so opening any sub-page overlay,
- * modal, or chat drawer freezes the underlying page cleanly without scroll bleed.
+ * modal, or drawer freezes the underlying page cleanly without scroll bleed
+ * on Android WebView, iOS Safari, and desktop browsers.
  */
 export function useBodyScrollLock(locked: boolean): void {
   useEffect(() => {

@@ -221,6 +221,41 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     };
   }, [locale]);
 
+  // Immediately sync native Android OS worship alarms on app startup & resume so setAlarmClock is always armed
+  useEffect(() => {
+    let cancelled = false;
+    const syncNativeAlarmsNow = () => {
+      void Promise.all([
+        import('../lib/nativeAndroidAdhanBridge'),
+        import('../lib/worshipAudioEngine'),
+      ])
+        .then(([{ isNativeAndroidApk, syncAllNativeAndroidWorshipAlerts }, { loadWorshipPrefs }]) => {
+          if (cancelled || !isNativeAndroidApk()) return;
+          return syncAllNativeAndroidWorshipAlerts(
+            loadSavedPrayerLocation(),
+            loadWorshipPrefs(),
+            locale === 'ar',
+            { allowPermissionPrompt: false }
+          );
+        })
+        .catch(() => {
+          // ignore
+        });
+    };
+
+    syncNativeAlarmsNow();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncNativeAlarmsNow();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [locale]);
+
   // Enforce Parent PIN Lock: keep child safely inside Al-Zahid Buds until unlocked
   useEffect(() => {
     if (!parentLock.locked) return;
@@ -2570,6 +2605,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       )}
 
       <FamilyInviteWelcomeBanner />
+      <NativeHealthBar isAr={lang === 'ar'} />
 
       {parentLock.locked && (
         <div
@@ -2923,7 +2959,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           />
         </Suspense>
       )}
-      <NativeHealthBar isAr={lang === 'ar'} />
     </div>
   );
 };

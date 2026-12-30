@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Award, Download, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import type { YaqeenGuidedTrack } from '../../data/yaqeenDeepExpansion';
 import type { AppLocale } from '../../i18n/languages';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
@@ -201,6 +203,10 @@ export const YaqeenCertificateModal: React.FC<YaqeenCertificateModalProps> = ({
   const ui = CERT_UI[locale] || CERT_UI.en;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  const modalOpen = Boolean(track);
+  useBodyScrollLock(modalOpen);
+  useContainedScroll(modalScrollRef, modalOpen);
   const [recipientName, setRecipientName] = useState<string>(() => {
     try {
       const saved = window.localStorage.getItem(CERT_NAME_KEY);
@@ -417,7 +423,8 @@ export const YaqeenCertificateModal: React.FC<YaqeenCertificateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[105] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      ref={modalScrollRef}
+      className="fixed inset-0 z-[105] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto zahed-scroll-contain"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

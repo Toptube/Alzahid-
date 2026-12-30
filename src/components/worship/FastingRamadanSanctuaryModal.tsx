@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import {
   calculatePrayerTimesOffline,
   formatPrayerHour,
@@ -83,6 +85,9 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
   const isDark = theme === 'dark';
 
   const [now, setNow] = useState<Date>(() => new Date());
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(bodyScrollRef, open);
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [audioState, setAudioState] = useState<WorshipAudioUiState>({
     activeKind: null,
@@ -301,7 +306,7 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
             </div>
 
             {/* Scrollable Sanctuary Content */}
-            <div className="p-3.5 sm:p-4 space-y-3 overflow-y-auto flex-1">
+            <div ref={bodyScrollRef} className="p-3.5 sm:p-4 space-y-3 overflow-y-auto zahed-scroll-contain flex-1">
               {/* 1. Live Fasting Countdown Hero + Circular Ring + Suhoor/Imsak/Iftar Strip */}
               <div
                 className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 relative overflow-hidden ${

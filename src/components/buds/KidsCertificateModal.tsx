@@ -7,6 +7,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import type { AppLocale } from '../../i18n/languages';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
 
@@ -188,6 +190,9 @@ export const KidsCertificateModal: React.FC<KidsCertificateModalProps> = ({
   const copy = CERT_COPY[locale] || CERT_COPY.en;
   const isAr = lang === 'ar';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(modalScrollRef, open);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -380,7 +385,8 @@ export const KidsCertificateModal: React.FC<KidsCertificateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      ref={modalScrollRef}
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto zahed-scroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label={copy.modalTitle}

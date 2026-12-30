@@ -20,6 +20,8 @@ import {
   triggerGentleVibration,
   unlockWorshipBackgroundAudio,
 } from '../../lib/worshipAudioEngine';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 type SleepTimerOption = 0 | 15 | 30 | 45 | 60;
 
@@ -93,6 +95,9 @@ export const PreSleepSanctuaryModal: React.FC<PreSleepSanctuaryModalProps> = ({
   const sleepItems = useMemo(() => getAdhkarListForTab('sleep'), []);
   const [activeIdx, setActiveIdx] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(bodyScrollRef, open);
 
   // Surah Al-Mulk Audio Engine
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -333,7 +338,7 @@ export const PreSleepSanctuaryModal: React.FC<PreSleepSanctuaryModalProps> = ({
               </button>
             </div>
 
-            <div className="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto flex-1">
+            <div ref={bodyScrollRef} className="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto zahed-scroll-contain flex-1">
               {/* 1. SURAH AL-MULK RECITATION + SLEEP TIMER CARD */}
               <div className="rounded-2xl border border-[#C8A24A]/28 bg-[#0A2019]/85 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">

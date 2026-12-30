@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../hooks/useContainedScroll';
 import { isRunningInIframe } from '../hooks/useLiveCompass';
 import {
   disableBiometricLogin,
@@ -123,6 +125,10 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useBodyScrollLock(open);
+  useContainedScroll(scrollBodyRef, open);
 
   // 0. «جوهرة الزاهد» Floating Orb & Gentle Screen Adhkar Preferences
   const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
@@ -1083,7 +1089,7 @@ export const WorshipOnboardingModal: React.FC = () => {
         </div>
 
         {/* Scrollable 5 Short Named Groups (Identical on Web & Android) */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-3 sm:p-4 space-y-3">
           {allDoneBanner && (
             <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 text-center">
               {allDoneBanner}

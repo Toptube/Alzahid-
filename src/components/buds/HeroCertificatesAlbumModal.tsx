@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Award, Download, Printer, Share2, Star, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
   BUDS_CERT_ALBUM_EVENT,
@@ -26,6 +28,9 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
   const { activeChild, activeChildId } = useBudsChildProfiles();
   const [items, setItems] = useState<SavedHeroCertificate[]>([]);
   const [previewCert, setPreviewCert] = useState<SavedHeroCertificate | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(isOpen);
+  useContainedScroll(bodyScrollRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -145,7 +150,7 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <div ref={bodyScrollRef} className="p-4 sm:p-5 overflow-y-auto zahed-scroll-contain flex-1 space-y-4">
           {previewCert && (
             <div className="rounded-2xl border border-[#C9A24B]/55 bg-[var(--bg-canvas)] p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">

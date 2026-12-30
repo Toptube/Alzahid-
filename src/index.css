@@ -116,11 +116,17 @@
   }
 }
 
-/* Contained scroll surface (prevents scroll bleed to background document) */
-.zahed-scroll-contain {
+/* Contained scroll surfaces (prevents scroll bleed to background document) */
+.zahed-scroll-contain,
+.overflow-y-auto,
+.overflow-auto {
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+.zahed-scroll-contain {
+  touch-action: pan-y;
 }
 
 /* Warm Sepia Parchment & Calm Night Reading Surfaces (for long Quran & Hadith sessions) */

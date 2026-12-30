@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
   downloadMediaBlobOnly,
@@ -54,6 +56,9 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(modalScrollRef, open);
   const videoSupported = useMemo(() => isStoryVideoExportSupported(), []);
 
   useEffect(() => {
@@ -274,7 +279,10 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
         if (e.target === e.currentTarget && !videoBusy) onClose();
       }}
     >
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
+      <div
+        ref={modalScrollRef}
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-hairline)] bg-gradient-to-br from-[#163A2B]/25 via-transparent to-[#C9A24B]/10">
           <div className="min-w-0 space-y-0.5">

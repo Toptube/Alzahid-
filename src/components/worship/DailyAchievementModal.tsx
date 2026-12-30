@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
@@ -16,6 +16,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { MORNING_ADHKAR_DATA } from '../../data/dailyAdhkarData';
 import { IslamicShareCardModal } from './IslamicShareCardModal';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 interface DailyAchievementStats {
   prayersCompleted: number;
@@ -233,6 +235,9 @@ export const DailyAchievementModal: React.FC<DailyAchievementModalProps> = ({
   );
   const [sharedFeedback, setSharedFeedback] = useState(false);
   const [shareCardOpen, setShareCardOpen] = useState(false);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(bodyScrollRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -406,7 +411,7 @@ export const DailyAchievementModal: React.FC<DailyAchievementModalProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-4 space-y-3.5 overflow-y-auto flex-1">
+            <div ref={bodyScrollRef} className="p-4 space-y-3.5 overflow-y-auto zahed-scroll-contain flex-1">
               {/* Illuminated Overall Daily Ring + Motivation */}
               <div
                 className={`rounded-2xl border p-3.5 flex items-center gap-4 ${

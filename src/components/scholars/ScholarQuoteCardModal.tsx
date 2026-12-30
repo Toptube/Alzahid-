@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import type { AppLocale } from '../../i18n/languages';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 
@@ -212,6 +214,10 @@ export const ScholarQuoteCardModal: React.FC<ScholarQuoteCardModalProps> = ({
   const ui = QUOTE_MODAL_COPY[locale] || QUOTE_MODAL_COPY.en;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  const modalOpen = Boolean(payload);
+  useBodyScrollLock(modalOpen);
+  useContainedScroll(modalScrollRef, modalOpen);
   const [cardTheme, setCardTheme] = useState<CardTheme>('emerald');
   const [cardFormat, setCardFormat] = useState<CardFormat>('square');
   const [copied, setCopied] = useState(false);
@@ -406,7 +412,8 @@ export const ScholarQuoteCardModal: React.FC<ScholarQuoteCardModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[105] bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      ref={modalScrollRef}
+      className="fixed inset-0 z-[105] bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto zahed-scroll-contain"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

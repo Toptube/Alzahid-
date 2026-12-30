@@ -20,6 +20,8 @@ import {
 } from '../../lib/shaarawyService';
 import { notifyExternalAudioStarted } from '../../lib/offlineSpeechService';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import type { Language } from '../../types/zahed';
 
 export interface ShaarawyAyahPreview {
@@ -56,6 +58,9 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
 }) => {
   const isAr = lang === 'ar';
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(true);
+  useContainedScroll(contentScrollRef, true);
 
   const [episodes, setEpisodes] = useState<ShaarawyMediaEpisode[]>([]);
   const [loadingEpisodes, setLoadingEpisodes] = useState(true);
@@ -299,7 +304,7 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
         </header>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+        <div ref={contentScrollRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-3 sm:p-5 space-y-4">
           {/* PART 1: Native HTML5 Video / Audio Stream Player (Direct MP4/MP3 — Zero Broken Embeds!) */}
           {activeMode === 'both' && (
             <div className="space-y-3">

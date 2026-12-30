@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BellRing,
@@ -20,6 +20,8 @@ import type { AppLocale } from '../../i18n/languages';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
 import { ADHKAR_RECITER_META, type AdhkarReciterId } from '../../data/dailyAdhkarData';
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import {
   ADHAN_VOICES,
   FAJR_ADHAN_VOICES,
@@ -639,6 +641,9 @@ export const WorshipCitySettingsModal: React.FC<{
 
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [openSection, setOpenSection] = useState<SettingsSectionId | null>('adhan');
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(bodyScrollRef, open);
   const [audioState, setAudioState] = useState<WorshipAudioUiState>({
     activeKind: null,
     loadingKind: null,
@@ -727,7 +732,7 @@ export const WorshipCitySettingsModal: React.FC<{
         </div>
 
         {/* Scrollable Accordion Dropdown Sections */}
-        <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto flex-1">
+        <div ref={bodyScrollRef} className="p-3 sm:p-4 space-y-2.5 overflow-y-auto zahed-scroll-contain flex-1">
           {/* 1. ADHAN & FAJR ADHAN («الصلاة خير من النوم») */}
           <div className={accordionBoxClass}>
             <button

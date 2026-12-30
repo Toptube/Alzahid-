@@ -13,6 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import type { AppLocale } from '../../i18n/languages';
 import {
   RARE_CONCERT_TRACKS,
@@ -268,6 +270,9 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
   const [sleepIdx, setSleepIdx] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const sleepTimerRef = useRef<number | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(modalScrollRef, open);
 
   useEffect(() => {
     if (open) {
@@ -390,10 +395,11 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
 
   return (
     <div
+      ref={modalScrollRef}
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
-      className="fixed inset-0 z-50 bg-[#06141a] text-[#f4efe4] flex flex-col justify-between p-4 sm:p-6 overflow-y-auto select-none"
+      className="fixed inset-0 z-50 bg-[#06141a] text-[#f4efe4] flex flex-col justify-between p-4 sm:p-6 overflow-y-auto zahed-scroll-contain select-none"
     >
       <audio
         ref={audioRef}

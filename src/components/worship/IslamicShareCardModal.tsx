@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Check, Download, Share2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 export interface IslamicShareCardPayload {
   badge?: string;
@@ -317,6 +319,10 @@ export const IslamicShareCardModal: React.FC<IslamicShareCardModalProps> = ({
   const isDark = theme === 'dark';
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const modalVisible = open && Boolean(payload);
+  useBodyScrollLock(modalVisible);
+  useContainedScroll(bodyScrollRef, modalVisible);
   const [cardThemeId, setCardThemeId] = useState<CardThemeId>('emerald');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -438,7 +444,7 @@ export const IslamicShareCardModal: React.FC<IslamicShareCardModalProps> = ({
             </div>
 
             {/* Theme Picker + Live High-Res Canvas Preview */}
-            <div className="p-3.5 space-y-3 overflow-y-auto flex-1">
+            <div ref={bodyScrollRef} className="p-3.5 space-y-3 overflow-y-auto zahed-scroll-contain flex-1">
               <div className="flex items-center justify-center gap-2">
                 {CARD_THEMES.map((t) => {
                   const active = t.id === cardThemeId;

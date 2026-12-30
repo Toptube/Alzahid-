@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Eye,
@@ -23,6 +23,8 @@ import {
 
 import type { AppLocale } from '../../i18n/languages';
 import { ZahedSwitch } from '../common/ZahedSwitch';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 export const OPEN_WELCOME_AUTH_EVENT = 'zahed:open-welcome-auth';
 export const FOUNDER_MODAL_CLOSED_EVENT = 'zahed:founder-modal-closed';
@@ -113,6 +115,10 @@ export const WelcomeAuthModal: React.FC = () => {
   const reminderCopy = GUEST_REMINDER_COPY_9[locale] || GUEST_REMINDER_COPY_9.en;
 
   const [open, setOpen] = useState(false);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  const modalVisible = open && !user;
+  useBodyScrollLock(modalVisible);
+  useContainedScroll(modalScrollRef, modalVisible);
   const [mode, setMode] = useState<'login' | 'signup' | 'reset'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -464,7 +470,10 @@ export const WelcomeAuthModal: React.FC = () => {
           aria-labelledby="welcome-auth-title"
           className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm animate-fadeIn"
         >
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
+          <div
+            ref={modalScrollRef}
+            className="w-full max-w-md max-h-[92vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+          >
             {/* Compact Warm Header */}
             <div className="px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-start justify-between gap-3">
               <div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,6 +13,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../../i18n/languages';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 const FOUNDER_LETTER_SESSION_KEY = 'zahed_founder_letter_seen_v2';
 const FOUNDER_LETTER_LOCAL_KEY = 'zahed_founder_letter_seen_v3';
@@ -791,11 +793,13 @@ export const FounderMessageModal: React.FC = () => {
     window.dispatchEvent(new CustomEvent('zahed:founder-modal-closed'));
   };
 
-  // Lock background scroll & support Escape key (only after 3-second delay)
+  const letterScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(letterScrollRef, open);
+
+  // Support Escape key (only after 3-second delay)
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && lockSeconds === 0) {
         setOpen(false);
@@ -806,7 +810,6 @@ export const FounderMessageModal: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, lockSeconds]);
@@ -944,7 +947,8 @@ export const FounderMessageModal: React.FC = () => {
 
         {/* Full-Screen Scrollable Archival Letter Body */}
         <div
-          className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7"
+          ref={letterScrollRef}
+          className="flex-1 overflow-y-auto zahed-scroll-contain px-4 py-5 sm:px-8 sm:py-7"
           style={{ fontSize: `${bodyFontPx}px` }}
         >
           <div className="max-w-3xl mx-auto space-y-6">

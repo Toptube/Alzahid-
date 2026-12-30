@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -24,6 +24,8 @@ import {
 } from '../context/CmsContext';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../hooks/useContainedScroll';
 import { isNativeAndroidApk } from '../lib/nativeAndroidRuntime';
 
 interface PWAInstallButtonProps {
@@ -123,6 +125,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const defaultTab = useMemo(() => detectInitialPlatform(isIOS), [isIOS]);
   const [selectedTab, setSelectedTab] = useState<DownloadPlatformTab>(defaultTab);
   const [showModal, setShowModal] = useState(false);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(showModal);
+  useContainedScroll(modalScrollRef, showModal);
 
   const [adminAndroidInput, setAdminAndroidInput] = useState('');
   const [adminWindowsInput, setAdminWindowsInput] = useState('');
@@ -277,6 +282,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             onClick={() => setShowModal(false)}
           >
             <div
+              ref={modalScrollRef}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-lg max-h-[92vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] p-5 shadow-2xl space-y-4"
             >

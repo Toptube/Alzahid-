@@ -235,7 +235,17 @@ export async function autoMaintainMonthlyPrayerSchedule(
     needsRefresh = true;
   }
 
-  if (!needsRefresh) return;
+  if (!needsRefresh) {
+    if (isNativeAndroidApk()) {
+      const bridge = await loadNativeAndroidBridge();
+      if (bridge) {
+        await bridge.syncAllNativeAndroidWorshipAlerts(loc, prefs, isAr, {
+          allowPermissionPrompt: false,
+        });
+      }
+    }
+    return;
+  }
   await refreshExistingWebPushScheduleIfSubscribed(loc, prefs, isAr);
 }
 

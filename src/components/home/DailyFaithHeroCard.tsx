@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import { ALL_STATIONS } from '../../data/radio/stations';
 import { formatDigits } from '../../lib/arabicDigits';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
@@ -168,6 +170,9 @@ export const DailyFaithModal: React.FC = () => {
   } = useBackgroundAudio();
 
   const [open, setOpen] = useState(false);
+  const cardScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(cardScrollRef, open);
   const [nowTick, setNowTick] = useState(() => new Date());
   const [wird, setWird] = useState<DailyWirdSnapshot>(() => readDailyWirdSnapshot());
   const [tasbihStats, setTasbihStats] = useState<DailyTasbihSnapshot>(() =>
@@ -345,8 +350,9 @@ export const DailyFaithModal: React.FC = () => {
       onClick={() => setOpen(false)}
     >
       <div
+        ref={cardScrollRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="w-full max-w-lg max-h-[88vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 bg-[var(--zahed-petrol)] dark:bg-[#0c2824] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">

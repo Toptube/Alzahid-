@@ -17,6 +17,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 import { GRANDPA_HEAD_ICON_URL } from '../../data/budsBedtimeTalesData';
 import { formatDigits } from '../../lib/arabicDigits';
 import { loadFamilyTreeState } from '../../lib/familyTreeService';
@@ -355,6 +357,9 @@ export const BudsHeroCertificateModal: React.FC<BudsHeroCertificateModalProps> =
 }) => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(isOpen);
+  useContainedScroll(bodyScrollRef, isOpen);
 
   // Read saved Family Tree children & parents for 1-tap selection (never traps to account owner!)
   const familySnapshot = useMemo(() => {
@@ -1109,7 +1114,7 @@ export const BudsHeroCertificateModal: React.FC<BudsHeroCertificateModalProps> =
         </div>
 
         {/* Scrollable Workspace */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <div ref={bodyScrollRef} className="p-4 sm:p-5 overflow-y-auto zahed-scroll-contain flex-1 space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* LEFT / TOP: Live Canvas Preview */}
             <div className={`${activeTab === 'designer' ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>

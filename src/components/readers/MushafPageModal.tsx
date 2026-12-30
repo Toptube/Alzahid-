@@ -22,6 +22,8 @@ import {
   type MushafFontSize,
   type MushafPaperTheme,
 } from '../../lib/quranOfflineService';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 export interface MushafAyahItem {
   number: number;
@@ -242,14 +244,10 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
   const [showTafsirPeek, setShowTafsirPeek] = useState<boolean>(false);
   const enteredNativeFsRef = useRef<boolean>(false);
 
+  const pageScrollRef = useRef<HTMLDivElement | null>(null);
   // Lock background page scroll cleanly so mobile viewport is 100% owned by Mushaf
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
+  useBodyScrollLock(true);
+  useContainedScroll(pageScrollRef, true);
 
   useEffect(() => {
     saveMushafPrefs({ paper: paperTheme, fontSize });
@@ -551,7 +549,8 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
               goToPage(currentPageIdx - 1);
             }
           }}
-          className={`flex-1 overflow-y-auto ${
+          ref={pageScrollRef}
+          className={`flex-1 overflow-y-auto zahed-scroll-contain ${
             isExpanded ? 'px-4 sm:px-10 pt-14 pb-24' : 'px-2.5 sm:px-6 py-3 sm:py-5'
           }`}
         >

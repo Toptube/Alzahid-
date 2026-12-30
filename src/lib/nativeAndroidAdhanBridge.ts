@@ -89,6 +89,7 @@ interface ZahedNativePluginInterface {
   cancelWorshipAlarms(): Promise<{ ok: boolean }>;
   getHealthStatus(): Promise<NativeHealthStatus>;
   openHealthFix(opts: { target: string }): Promise<{ ok: boolean }>;
+  requestBatteryExemption(): Promise<{ ok: boolean; alreadyGranted?: boolean }>;
   consumePendingRoute(): Promise<{ route: string }>;
   openExternalAuthUrl(opts: { url: string }): Promise<{ ok: boolean }>;
   consumePendingAuthCallback(): Promise<{ url: string }>;
@@ -186,6 +187,21 @@ export async function openNativeHealthFix(target: string): Promise<boolean> {
     return Boolean(res?.ok);
   } catch {
     return false;
+  }
+}
+
+export async function requestBatteryExemption(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.requestBatteryExemption();
+    return Boolean(res?.ok);
+  } catch {
+    try {
+      const fallback = await ZahedNative.requestBatteryOptimizationExemption();
+      return Boolean(fallback?.ok);
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -873,7 +889,14 @@ export async function syncAllNativeAndroidWorshipAlerts(
 
     allAlerts.sort((a, b) => a.fireAtMs - b.fireAtMs);
     const batch = allAlerts.slice(0, MAX_ANDROID_PENDING_ALARMS);
-    if (batch.length === 0) return 0;
+    if (batch.length === 0) {
+      try {
+        await ZahedNative.cancelWorshipAlarms();
+      } catch {
+        // ignore on older APK
+      }
+      return 0;
+    }
 
     // المسار الأصلي: إنذارات أندرويد حقيقية، الحرجة منها setAlarmClock — لا تعتمد على WebView ولا على أي خدمة
     try {

@@ -2040,7 +2040,23 @@ public class ZahedBackgroundAudioService extends Service {
                 openNativeMushafCard();
             }
         }));
-        // 2. Wird & Million Challenge Launcher (launches /adhkar/tasbih#challenge via pending_route!)
+        // 2. Lightweight Floating Tasbih Counter RIGHT OVER ANY APP (عداد الزاهد العائم)
+        View quickTasbihBtn = makeCapsuleButton(CapsuleIconView.ICON_MOON, "#10B981", "#FFFFFF", null, () -> {
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+            if ("tasbih".equals(activeSubCardKind) && subCardRoot != null) {
+                closeSubCardOnly();
+                scheduleCapsuleAutoClose();
+            } else {
+                closeMenuOnly();
+                openNativeTasbihCard();
+            }
+        });
+        quickTasbihBtn.setContentDescription("عدّاد التسبيح العائم");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            quickTasbihBtn.setTooltipText("عدّاد التسبيح العائم");
+        }
+        bar.addView(quickTasbihBtn);
+        // 3. Wird & Million Challenge Launcher (launches /adhkar/tasbih#challenge via pending_route!)
         View tasbihCapsuleBtn = makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
             closeCapsuleAndMenu();
             launchAppAtRoute("/adhkar/tasbih#challenge");
@@ -6159,6 +6175,36 @@ public class ZahedNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void requestBatteryExemption(PluginCall call) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            call.resolve(new JSObject().put("ok", true).put("alreadyGranted", true));
+            return;
+        }
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) {
+                getPrefs().edit().putBoolean("battery_exemption_asked_v3", true).apply();
+                call.resolve(new JSObject().put("ok", true).put("alreadyGranted", true));
+                return;
+            }
+            getPrefs().edit().putLong("battery_exemption_last_asked_ms", System.currentTimeMillis()).apply();
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            if (getActivity() != null && !getActivity().isFinishing()) {
+                getActivity().startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            }
+            call.resolve(new JSObject().put("ok", true).put("alreadyGranted", false));
+        } catch (Exception e) {
+            boolean fallbackOpened = openOemPowerSavingSettingsInternal(ctx);
+            call.resolve(new JSObject().put("ok", fallbackOpened).put("alreadyGranted", false));
+        }
+    }
+
+    @PluginMethod
     public void getPermissionsStatus(PluginCall call) {
         Context ctx = getContext();
         SharedPreferences prefs = getPrefs();
@@ -7259,6 +7305,7 @@ import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private boolean fellBackToOfflineBundle = false;
+    private boolean activityInForeground = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -7403,20 +7450,40 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        activityInForeground = true;
         ZahedBackgroundAudioService.setAppInForeground(true);
-        askBatteryExemptionOnce();
+        if (getWindow() != null && getWindow().getDecorView() != null) {
+            getWindow().getDecorView().post(this::askBatteryExemptionOnce);
+        } else {
+            askBatteryExemptionOnce();
+        }
         autoArmUnifiedServicesIfAllowed();
+    }
+
+    @Override
+    public void onPause() {
+        activityInForeground = false;
+        super.onPause();
     }
 
     private void askBatteryExemptionOnce() {
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+            if (!activityInForeground || isFinishing() || isDestroyed()) return;
             SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
-            if (prefs.getBoolean("battery_exemption_asked_v3", false)) return;
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm == null) return;
-            prefs.edit().putBoolean("battery_exemption_asked_v3", true).commit();
-            if (pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+            if (pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                if (!prefs.getBoolean("battery_exemption_asked_v3", false)) {
+                    prefs.edit().putBoolean("battery_exemption_asked_v3", true).apply();
+                }
+                return;
+            }
+            long now = System.currentTimeMillis();
+            long lastAskedMs = prefs.getLong("battery_exemption_last_asked_ms", 0L);
+            long threeDaysMs = 3L * 24L * 60L * 60L * 1000L;
+            if (lastAskedMs > 0L && (now - lastAskedMs) < threeDaysMs) return;
+            prefs.edit().putLong("battery_exemption_last_asked_ms", now).apply();
             Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
             intent.setData(Uri.parse("package:" + getPackageName()));
             startActivity(intent);
