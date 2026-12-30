@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import {
   Check,
@@ -670,6 +670,108 @@ interface ActiveParticle {
   id: number;
 }
 
+/**
+ * Measures the cloud's actual inner safe width via ResizeObserver and computes
+ * the exact font size (fit-to-width) so a single line of text NEVER overflows
+ * the cloud edges in any language or formula length.
+ */
+const CloudFitText: React.FC<{
+  text: string;
+  isChallengeMode: boolean;
+  isGoldStage: boolean;
+}> = ({ text, isChallengeMode, isGoldStage }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const measureRef = useRef<HTMLSpanElement | null>(null);
+  const maxFontPx = isChallengeMode ? 23 : 21;
+  const minFontPx = 7;
+  const [fitState, setFitState] = useState<{ fontSize: number; scale: number }>({
+    fontSize: maxFontPx,
+    scale: 1,
+  });
+
+  const recompute = () => {
+    const container = containerRef.current;
+    const span = measureRef.current;
+    if (!container || !span) return;
+    const availableW = container.clientWidth;
+    if (availableW <= 0) return;
+
+    // Measure natural width at maxFontPx
+    span.style.fontSize = `${maxFontPx}px`;
+    const naturalW = span.scrollWidth;
+    if (naturalW <= 0) return;
+
+    if (naturalW <= availableW) {
+      setFitState({ fontSize: maxFontPx, scale: 1 });
+      return;
+    }
+
+    // Proportional starting guess, then refine down until it fits cleanly
+    let computedPx = Math.floor((maxFontPx * (availableW / naturalW)) * 10) / 10;
+    computedPx = Math.max(minFontPx, Math.min(maxFontPx, computedPx));
+    span.style.fontSize = `${computedPx}px`;
+
+    let guard = 0;
+    while (span.scrollWidth > availableW && computedPx > minFontPx && guard < 18) {
+      computedPx = Math.max(minFontPx, Math.floor((computedPx - 0.5) * 10) / 10);
+      span.style.fontSize = `${computedPx}px`;
+      guard++;
+    }
+
+    // Mathematical fallback scale if an exceptionally long phrase (e.g. Ibrahimiyyah) still exceeds width at minFontPx
+    const finalW = span.scrollWidth;
+    const scale = finalW > availableW && finalW > 0 ? Math.max(0.45, availableW / finalW) : 1;
+    setFitState({ fontSize: computedPx, scale });
+  };
+
+  useLayoutEffect(() => {
+    recompute();
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => recompute());
+    ro.observe(container);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, isChallengeMode]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => recompute());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, isChallengeMode]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative w-full h-full flex items-center justify-center overflow-hidden"
+    >
+      {/* Hidden intrinsic measurement probe (identical font family/weight, unaffected by scale) */}
+      <span
+        ref={measureRef}
+        aria-hidden="true"
+        className="font-arabic font-bold whitespace-nowrap pointer-events-none invisible fixed -top-[9999px] left-0"
+      >
+        {text}
+      </span>
+
+      <span
+        className="font-arabic font-bold text-center select-none whitespace-nowrap leading-none origin-center"
+        style={{
+          fontSize: `${fitState.fontSize}px`,
+          transform: fitState.scale < 0.995 ? `scale(${fitState.scale})` : undefined,
+          color: isGoldStage ? '#7B540B' : '#124635',
+          textShadow: isGoldStage
+            ? '0 1px 0 rgba(255,250,232,0.92), 0 0 10px rgba(212,175,55,0.45)'
+            : '0 1px 0 rgba(255,255,255,0.88), 0 2px 6px rgba(15,61,46,0.16)',
+        }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+};
+
 interface HeartPurificationStageProps {
   dhikrId: string;
   dhikrCloudLabel: string;
@@ -985,7 +1087,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
 
   // Curved golden progress arc geometry
   const arcMetrics = useMemo(() => {
-    const t = progress;
+    const t = isChallengeMode ? (currentCount % 1000) / 1000 : progress;
     const x0 = isAr ? 250 : 30;
     const y0 = 14;
     const cx = 140;
@@ -1002,7 +1104,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
       knobX,
       knobY,
     };
-  }, [progress, isAr]);
+  }, [progress, isAr, isChallengeMode, currentCount]);
 
   const silverLayerStyle: React.CSSProperties = {
     opacity: washStyles.silverOpacity,
@@ -1059,8 +1161,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
         }}
         className={`relative flex items-center justify-center pointer-events-none ${
           isChallengeMode
-            ? 'w-[356px] sm:w-[440px] max-w-[96vw] h-[164px] sm:h-[196px]'
-            : 'w-[326px] sm:w-[376px] h-[140px] sm:h-[160px]'
+            ? 'w-[366px] sm:w-[452px] max-w-[96vw] h-[168px] sm:h-[202px]'
+            : 'w-[326px] sm:w-[376px] max-w-[92vw] h-[140px] sm:h-[160px]'
         } ${
           isVeiling ? 'z-[46]' : 'z-20'
         }`}
@@ -1133,7 +1235,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 style={{ filter: washStyles.cloudFilter }}
               />
 
-              {/* Engraved Dynamic Dhikr Calligraphy inside the Blank Cloud */}
+              {/* Engraved Dynamic Dhikr Calligraphy inside the Blank Cloud — strict single-line fit-to-width */}
               {(!displayedIsIstighfar || isChallengeMode) && displayedCloudLabel && (
                 <motion.div
                   key={`cloud-dhikr-${cloudLabelSeq}-${displayedCloudLabel}`}
@@ -1143,42 +1245,15 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                   dir="rtl"
                   className={`absolute inset-0 flex items-center justify-center ${
                     isChallengeMode
-                      ? 'px-[14%] pt-[10%] pb-[10%]'
-                      : displayedCloudLabel.length > 52
-                      ? 'px-[13%] pt-[12%] pb-[13%]'
-                      : displayedCloudLabel.length > 28
-                      ? 'px-[15%] pt-[11%] pb-[12%]'
-                      : 'px-[18%] pt-[10%] pb-[11%]'
+                      ? 'px-[16%] pt-[11%] pb-[11%]'
+                      : 'px-[18%] pt-[11%] pb-[12%]'
                   }`}
                 >
-                  <span
-                    className={`font-arabic font-bold text-center select-none max-w-full ${
-                      isChallengeMode
-                        ? displayedCloudLabel.length <= 24
-                          ? 'whitespace-nowrap truncate text-[18px] sm:text-[22px] leading-snug'
-                          : 'whitespace-nowrap truncate text-[14.5px] sm:text-[18px] leading-snug'
-                        : displayedCloudLabel.length <= 13
-                        ? 'whitespace-normal break-words text-[21px] sm:text-[24px] leading-[1.35]'
-                        : displayedCloudLabel.length <= 22
-                        ? 'whitespace-normal break-words text-[17px] sm:text-[19.5px] leading-[1.35]'
-                        : displayedCloudLabel.length <= 36
-                        ? 'whitespace-normal break-words text-[14px] sm:text-[16px] leading-[1.35]'
-                        : displayedCloudLabel.length <= 56
-                        ? 'whitespace-normal break-words text-[12px] sm:text-[13.5px] leading-[1.38]'
-                        : displayedCloudLabel.length <= 84
-                        ? 'whitespace-normal break-words text-[10.5px] sm:text-[12px] leading-[1.38]'
-                        : 'whitespace-normal break-words text-[9.5px] sm:text-[11px] leading-[1.35]'
-                    }`}
-                    style={{
-                      color: displayedProgress >= 2 / 3 ? '#7B540B' : '#124635',
-                      textShadow:
-                        displayedProgress >= 2 / 3
-                          ? '0 1px 0 rgba(255,250,232,0.92), 0 0 10px rgba(212,175,55,0.45)'
-                          : '0 1px 0 rgba(255,255,255,0.88), 0 2px 6px rgba(15,61,46,0.16)',
-                    }}
-                  >
-                    {displayedCloudLabel}
-                  </span>
+                  <CloudFitText
+                    text={displayedCloudLabel}
+                    isChallengeMode={isChallengeMode}
+                    isGoldStage={displayedProgress >= 2 / 3}
+                  />
                 </motion.div>
               )}
             </motion.div>
@@ -1559,29 +1634,19 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
       {/* 4. SLEEK CURVED GOLDEN PROGRESS ARC & COUNTER                     */}
       {/* ================================================================= */}
       <div className="relative w-full max-w-[300px] flex flex-col items-center -mt-0.5 z-20">
+        {/* Big Count Numeral */}
         <div
-          className={`text-base sm:text-lg font-extrabold tracking-tight tabular-nums leading-none mb-0.5 ${
+          className={`font-editorial text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none mb-0.5 ${
             isDark ? 'text-[#F7E3AC]' : 'text-[#0F3D2E]'
           }`}
         >
-          {countDirection === 'down' ? (
-            <>
-              {formatCountDigits(remaining, isAr)}{' '}
-              <span className="text-xs sm:text-sm font-bold opacity-80">
-                {isAr ? 'متبقي من' : 'left of'}
-              </span>{' '}
-              {formatCountDigits(targetCount, isAr)}
-            </>
-          ) : (
-            <>
-              {formatCountDigits(currentCount, isAr)}{' '}
-              <span className="text-xs sm:text-sm font-bold opacity-80">{ofWord}</span>{' '}
-              {formatCountDigits(targetCount, isAr)}
-            </>
+          {formatCountDigits(
+            !isChallengeMode && countDirection === 'down' ? remaining : currentCount,
+            isAr
           )}
         </div>
 
-        <svg viewBox="0 0 280 42" className="w-[238px] sm:w-[260px] h-[36px] overflow-visible" aria-hidden="true">
+        <svg viewBox="0 0 280 42" className="w-[238px] sm:w-[260px] h-[34px] overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="zahed-gold-arc-fill" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#E9CC7A" />
@@ -1610,7 +1675,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
             strokeWidth="6"
             strokeLinecap="round"
             initial={false}
-            animate={{ pathLength: progress }}
+            animate={{ pathLength: isChallengeMode ? (currentCount % 1000) / 1000 : progress }}
             transition={{ type: 'spring', stiffness: 140, damping: 24 }}
             style={{
               filter: isComplete
@@ -1632,6 +1697,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           />
         </svg>
 
+        {/* Single Clean Subtitle Line: "من ٣٣" (Wird) or "باقي ٩٩٨ للنجمة" (Challenge) */}
         <div
           className={`text-xs font-bold -mt-1 tabular-nums ${
             isComplete
@@ -1650,8 +1716,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
               ? `باقي ${formatCountDigits(remaining, true)} للنجمة`
               : `${remaining.toLocaleString()} left to star`
             : countDirection === 'down'
-            ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(currentCount, isAr)}`
-            : `${remainingWord} ${formatCountDigits(remaining, isAr)}`}
+            ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(targetCount, isAr)}`
+            : `${ofWord} ${formatCountDigits(targetCount, isAr)}`}
         </div>
       </div>
 

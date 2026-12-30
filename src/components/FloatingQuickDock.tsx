@@ -76,6 +76,7 @@ import {
   loadSharedCustomTasbihs,
   normalizeArabicForMatch,
   recordDhikrTapForChallenges,
+  recordDirectChallengeTap,
   removeSharedCustomTasbih,
   SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT,
   saveActiveIstighfarFormulaId,
@@ -87,6 +88,7 @@ import {
   type SharedCustomTasbih,
 } from '../lib/dhikrChallengeEngine';
 import { OFFICIAL_LOGO_AR_SRC, OFFICIAL_LOGO_EN_SRC } from './BrandMark';
+import { openDhikrChallengePage } from './worship/DhikrChallengePage';
 import { TriColorHeartBadge } from './worship/TriColorHeartBadge';
 import {
   getUnifiedRecitersSync,
@@ -611,6 +613,20 @@ export const FloatingQuickDock: React.FC = () => {
   const [dhikrChallenges, setDhikrChallenges] = useState<DhikrChallenge[]>(() =>
     loadDhikrChallenges()
   );
+  const [miniTasbihTab, setMiniTasbihTab] = useState<'wird' | 'challenge'>(() => {
+    try {
+      return localStorage.getItem('zahed_mini_tasbih_tab_v1') === 'challenge' ? 'challenge' : 'wird';
+    } catch {
+      return 'wird';
+    }
+  });
+  const [miniChallengeId, setMiniChallengeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('zahed_mini_challenge_id_v1') || 'million-salawat';
+    } catch {
+      return 'million-salawat';
+    }
+  });
   const [formulaDrawerOpen, setFormulaDrawerOpen] = useState(false);
   const [showAddCustomInput, setShowAddCustomInput] = useState(false);
   const [newCustomPhrase, setNewCustomPhrase] = useState('');
@@ -1053,6 +1069,40 @@ export const FloatingQuickDock: React.FC = () => {
       miniTasbih.count,
       updateMiniTasbih,
     ]
+  );
+
+  const handleMiniChallengeTap = useCallback(
+    (kind: 'heart' | 'beads', challengeId: string, currentCount: number) => {
+      unlockAudioContext();
+      if (kind === 'heart') {
+        playOrganicHeartbeat(0, 'natural');
+        setEcgBeatSeq((s) => s + 1);
+        setEcgPulsing(true);
+        if (ecgPulseTimerRef.current) {
+          window.clearTimeout(ecgPulseTimerRef.current);
+        }
+        ecgPulseTimerRef.current = window.setTimeout(() => setEcgPulsing(false), 540);
+      } else {
+        playMisbahaBeadClack(currentCount, getBeadMaterialDef(miniBeadStyle).audioMaterial);
+      }
+
+      const updated = recordDirectChallengeTap(challengeId, 1);
+      setDhikrChallenges(updated);
+      scheduleUnifiedPrefsNativeSync(undefined, 350);
+
+      const nextCount = currentCount + 1;
+      const reachedStar = nextCount > 0 && nextCount % 1000 === 0;
+      try {
+        if (reachedStar) {
+          navigator.vibrate?.([24, 55, 36]);
+        } else {
+          navigator.vibrate?.(kind === 'heart' ? [22, 65, 34] : 16);
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [miniBeadStyle]
   );
 
   const handleToggleMiniDhikrEnabled = useCallback(
@@ -3186,6 +3236,75 @@ export const FloatingQuickDock: React.FC = () => {
                   ? 33
                   : ((miniTasbih.count - 1) % 33) + 1;
 
+            const activeMiniChallenge =
+              dhikrChallenges.find((c) => c.id === miniChallengeId) || dhikrChallenges[0] || null;
+            const isChallengeTab = miniTasbihTab === 'challenge' && Boolean(activeMiniChallenge);
+            const activeChallengeIdx = activeMiniChallenge
+              ? Math.max(
+                  0,
+                  dhikrChallenges.findIndex((c) => c.id === activeMiniChallenge.id)
+                )
+              : 0;
+            const stepMiniChallenge = (step: 1 | -1) => {
+              if (dhikrChallenges.length === 0) return;
+              const nextIdx =
+                (activeChallengeIdx + step + dhikrChallenges.length) % dhikrChallenges.length;
+              const nextId = dhikrChallenges[nextIdx].id;
+              setMiniChallengeId(nextId);
+              setFormulaDrawerOpen(false);
+              try {
+                localStorage.setItem('zahed_mini_challenge_id_v1', nextId);
+                navigator.vibrate?.(12);
+              } catch {
+                // ignore
+              }
+            };
+
+            const effectiveIsSalawat = isChallengeTab
+              ? activeMiniChallenge!.category === 'salawat'
+              : isSalawatActive;
+            const effectiveIsIstighfar = isChallengeTab
+              ? activeMiniChallenge!.category === 'istighfar'
+              : isIstighfarActive;
+            const effectiveDisplayedDhikrText = isChallengeTab
+              ? activeMiniChallenge!.category === 'salawat'
+                ? isAr
+                  ? selectedSalawatObj.textAr
+                  : selectedSalawatObj.shortLabelEn
+                : activeMiniChallenge!.category === 'istighfar'
+                  ? isAr
+                    ? selectedIstighfarObj.textAr
+                    : selectedIstighfarObj.transliteration
+                  : isAr
+                    ? activeMiniChallenge!.phraseMatchAr || activeMiniChallenge!.titleAr
+                    : activeMiniChallenge!.titleEn
+              : displayedDhikrText;
+
+            const effectiveCount = isChallengeTab ? activeMiniChallenge!.count : miniTasbih.count;
+            const effectiveTarget = isChallengeTab ? activeMiniChallenge!.target : activeTarget;
+            const challengeStarRemainder = 1000 - (effectiveCount % 1000);
+            const effectiveProgressPct = isChallengeTab
+              ? effectiveCount >= effectiveTarget
+                ? 100
+                : Math.min(100, Math.round(((effectiveCount % 1000) / 1000) * 100))
+              : Math.min(100, Math.round((miniTasbih.count / activeTarget) * 100));
+            const effectiveFilledBeads = isChallengeTab
+              ? effectiveCount <= 0
+                ? 0
+                : ((effectiveCount - 1) % 33) + 1
+              : filledBeads;
+
+            const setTabSafe = (nextTab: 'wird' | 'challenge') => {
+              setMiniTasbihTab(nextTab);
+              setDhikrPickerOpen(false);
+              setFormulaDrawerOpen(false);
+              try {
+                localStorage.setItem('zahed_mini_tasbih_tab_v1', nextTab);
+              } catch {
+                // ignore
+              }
+            };
+
             return (
               <div
                 role="region"
@@ -3227,6 +3346,32 @@ export const FloatingQuickDock: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Wird | Challenge Switcher (matches full Tasbih page & native Android) */}
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-0.5 border border-[#d4af37]/30">
+                  <button
+                    type="button"
+                    onClick={() => setTabSafe('wird')}
+                    className={`py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      !isChallengeTab
+                        ? 'bg-[#d4af37] text-[#071e22] shadow-sm'
+                        : 'text-[#fde68a] hover:bg-white/10'
+                    }`}
+                  >
+                    {isAr ? 'ورد' : 'Wird'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTabSafe('challenge')}
+                    className={`py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      isChallengeTab
+                        ? 'bg-[#d4af37] text-[#071e22] shadow-sm'
+                        : 'text-[#fde68a] hover:bg-white/10'
+                    }`}
+                  >
+                    {isAr ? 'تحدي' : 'Challenge'}
+                  </button>
+                </div>
+
                 {/* Mode Switcher: Heart Mode vs Beads Mode */}
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -3253,9 +3398,9 @@ export const FloatingQuickDock: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Inline Clamped Multi-Select & Custom Tasbih Picker (never clips off top of screen!) */}
+                {/* Inline Clamped Multi-Select & Custom Tasbih Picker (Wird mode only) */}
                 <div className="space-y-1.5">
-                  {dhikrPickerOpen && (
+                  {!isChallengeTab && dhikrPickerOpen && (
                     <div
                       role="dialog"
                       aria-label={isAr ? 'اختيار التسابيح' : 'Select Dhikr'}
@@ -3426,9 +3571,9 @@ export const FloatingQuickDock: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Compact Dhikr Bar: [ ◀ ] [ التسبيح كامل بدون قص أو نقط ] [ ▶ ] */}
+                  {/* Compact Dhikr / Challenge Selector Bar */}
                   {(() => {
-                    const visibleLen = displayedDhikrText.replace(/[\u064B-\u065F\u0670]/g, '').length;
+                    const visibleLen = effectiveDisplayedDhikrText.replace(/[\u064B-\u065F\u0670]/g, '').length;
                     const adaptiveDhikrTextClass =
                       visibleLen > 130
                         ? 'text-[9.5px] leading-[1.6]'
@@ -3438,6 +3583,60 @@ export const FloatingQuickDock: React.FC = () => {
                             ? 'text-[11.5px] leading-snug'
                             : 'text-[12.5px] leading-snug';
                     const isLongFormula = visibleLen >= 70;
+                    if (isChallengeTab && activeMiniChallenge) {
+                      return (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => stepMiniChallenge(-1)}
+                              aria-label={isAr ? 'التحدي السابق' : 'Previous challenge'}
+                              className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                            >
+                              {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                            </button>
+                            <div className="flex-1 min-w-0 py-1 px-2 rounded-lg border border-[#d4af37]/50 bg-[#d4af37]/15 text-[11px] font-extrabold text-[#fde68a] text-center truncate">
+                              {isAr ? activeMiniChallenge.titleAr : activeMiniChallenge.titleEn}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => stepMiniChallenge(1)}
+                              aria-label={isAr ? 'التحدي التالي' : 'Next challenge'}
+                              className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                            >
+                              {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <div
+                              className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg border border-white/15 bg-white/[0.07] font-extrabold text-[#faf6ee] whitespace-normal break-words text-center ${adaptiveDhikrTextClass}`}
+                            >
+                              {effectiveDisplayedDhikrText}
+                            </div>
+                            {isLongFormula && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  showLongFormulaCard(
+                                    effectiveIsSalawat && selectedSalawatObj.id === 'ibrahimiyyah'
+                                      ? 'الصلاة الإبراهيمية'
+                                      : isAr
+                                        ? activeMiniChallenge.titleAr
+                                        : activeMiniChallenge.titleEn,
+                                    effectiveDisplayedDhikrText
+                                  )
+                                }
+                                title={isAr ? 'عرض الصيغة مكبّرة' : 'Enlarge formula'}
+                                aria-label={isAr ? 'عرض الصيغة مكبّرة' : 'Enlarge formula'}
+                                className="w-7 h-7 rounded-lg border border-[#d4af37]/55 bg-[#d4af37]/15 hover:bg-[#d4af37]/30 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
                     return (
                       <div className="flex items-center justify-center gap-1.5">
                         <button
@@ -3463,7 +3662,7 @@ export const FloatingQuickDock: React.FC = () => {
                               : 'border-[#d4af37]/45 bg-white/10 hover:bg-white/15'
                           }`}
                         >
-                          {displayedDhikrText}
+                          {effectiveDisplayedDhikrText}
                         </button>
 
                         {isLongFormula && (
@@ -3471,12 +3670,12 @@ export const FloatingQuickDock: React.FC = () => {
                             type="button"
                             onClick={() =>
                               showLongFormulaCard(
-                                isSalawatActive && selectedSalawatObj.id === 'ibrahimiyyah'
+                                effectiveIsSalawat && selectedSalawatObj.id === 'ibrahimiyyah'
                                   ? 'الصلاة الإبراهيمية'
                                   : isAr
                                     ? 'الصلاة على النبي ﷺ'
                                     : 'Salawat Formula',
-                                displayedDhikrText
+                                effectiveDisplayedDhikrText
                               )
                             }
                             title={isAr ? 'عرض الصيغة مكبّرة' : 'Enlarge formula'}
@@ -3500,7 +3699,7 @@ export const FloatingQuickDock: React.FC = () => {
                   })()}
 
                   {/* Salawat / Istighfar Formula Selector Chip + Inline Clamped Picker */}
-                  {(isSalawatActive || isIstighfarActive) && (
+                  {(effectiveIsSalawat || effectiveIsIstighfar) && (
                     <div className="space-y-1">
                       <button
                         type="button"
@@ -3511,7 +3710,7 @@ export const FloatingQuickDock: React.FC = () => {
                         className="w-full py-1 px-2.5 rounded-lg border border-[#d4af37]/35 bg-[#d4af37]/12 hover:bg-[#d4af37]/20 text-[10.5px] font-bold text-[#fde68a] flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="whitespace-normal break-words text-start leading-snug">
-                          {isSalawatActive
+                          {effectiveIsSalawat
                             ? isAr
                               ? `صيغة الصلاة ﷺ: ${selectedSalawatObj.shortLabelAr}`
                               : `Salawat Formula: ${selectedSalawatObj.shortLabelEn}`
@@ -3526,7 +3725,7 @@ export const FloatingQuickDock: React.FC = () => {
 
                       {formulaDrawerOpen && (
                         <div className="rounded-xl border border-[#d4af37]/70 bg-[#061e19] p-1.5 space-y-1 max-h-[210px] overflow-y-auto">
-                          {isSalawatActive && activePhrase.isCustom && activePhrase.customItem?.id && activeCustomSalawatOverrideId && (
+                          {!isChallengeTab && effectiveIsSalawat && activePhrase.isCustom && activePhrase.customItem?.id && activeCustomSalawatOverrideId && (
                             <button
                               type="button"
                               onClick={() => {
@@ -3539,7 +3738,7 @@ export const FloatingQuickDock: React.FC = () => {
                               {isAr ? 'استعادة النص الأصلي للبند' : 'Restore Original Item Text'}
                             </button>
                           )}
-                          {isSalawatActive
+                          {effectiveIsSalawat
                             ? SALAWAT_FORMULAS.map((formula) => {
                                 const selected = formula.id === selectedSalawatObj.id;
                                 return (
@@ -3549,7 +3748,7 @@ export const FloatingQuickDock: React.FC = () => {
                                     onClick={() => {
                                       saveActiveSalawatFormulaId(formula.id);
                                       setSalawatFormulaId(formula.id);
-                                      if (activePhrase.isCustom && activePhrase.customItem?.id) {
+                                      if (!isChallengeTab && activePhrase.isCustom && activePhrase.customItem?.id) {
                                         const customId = activePhrase.customItem.id;
                                         setCustomSalawatOverrideById(
                                           setSalawatOverrideForItem(customId, formula.id)
@@ -3639,7 +3838,11 @@ export const FloatingQuickDock: React.FC = () => {
                 {miniTasbih.mode === 'heart' ? (
                   <button
                     type="button"
-                    onClick={() => handleMiniTasbihTap('heart')}
+                    onClick={() =>
+                      isChallengeTab && activeMiniChallenge
+                        ? handleMiniChallengeTap('heart', activeMiniChallenge.id, activeMiniChallenge.count)
+                        : handleMiniTasbihTap('heart')
+                    }
                     aria-label={isAr ? 'تسبيح بالقلب ونبض رسم القلب' : 'Tap Heart ECG Tasbih'}
                     className="zahed-steady-frame w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] cursor-pointer select-none space-y-2"
                   >
@@ -3651,10 +3854,20 @@ export const FloatingQuickDock: React.FC = () => {
                             ecgPulsing ? 'scale-125 text-rose-400' : 'text-emerald-300'
                           }`}
                         />
-                        <span>{isAr ? 'نبض الذكر' : 'Dhikr ECG'}</span>
+                        <span>
+                          {isChallengeTab
+                            ? isAr
+                              ? `باقي ${formatDigits(challengeStarRemainder.toLocaleString('en-US'), isAr)} للنجمة`
+                              : `${challengeStarRemainder.toLocaleString('en-US')} to star`
+                            : isAr
+                              ? 'نبض الذكر'
+                              : 'Dhikr ECG'}
+                        </span>
                       </span>
                       <span className="text-[#f5da8b] tabular-nums">
-                        {formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
+                        {isChallengeTab
+                          ? formatDigits(effectiveCount.toLocaleString('en-US'), isAr)
+                          : formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
                       </span>
                     </div>
 
@@ -3662,7 +3875,7 @@ export const FloatingQuickDock: React.FC = () => {
                     <div className="relative w-full h-[80px] rounded-xl bg-[#03120e] border border-emerald-400/25 overflow-hidden">
                       <MiniEcgCanvasMonitor
                         beatSeq={ecgBeatSeq}
-                        isComplete={miniTasbih.count >= activeTarget}
+                        isComplete={effectiveCount >= effectiveTarget}
                       />
                       {/* Subtle Heart Pulse Hint */}
                       <div
@@ -3681,7 +3894,7 @@ export const FloatingQuickDock: React.FC = () => {
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200"
                         style={{
-                          width: `${Math.min(100, Math.round((miniTasbih.count / activeTarget) * 100))}%`,
+                          width: `${effectiveProgressPct}%`,
                         }}
                       />
                     </div>
@@ -3691,7 +3904,11 @@ export const FloatingQuickDock: React.FC = () => {
                   <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={() => handleMiniTasbihTap('beads')}
+                      onClick={() =>
+                        isChallengeTab && activeMiniChallenge
+                          ? handleMiniChallengeTap('beads', activeMiniChallenge.id, activeMiniChallenge.count)
+                          : handleMiniTasbihTap('beads')
+                      }
                       aria-label={isAr ? 'تسبيح بالسبحة الدائرية' : 'Tap Circular Tasbih'}
                       className="zahed-steady-frame w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_45%,#154f3d_0%,#09261d_72%,#051712_100%)] px-2 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.42)] cursor-pointer select-none flex items-center justify-center"
                     >
@@ -3746,8 +3963,8 @@ export const FloatingQuickDock: React.FC = () => {
                           const angle = -Math.PI / 2 + ((idx + 0.5) / 33) * Math.PI * 2;
                           const bx = 110 + 86 * Math.cos(angle);
                           const by = 110 + 86 * Math.sin(angle);
-                          const isCounted = idx < filledBeads;
-                          const isLatest = filledBeads > 0 && idx === filledBeads - 1;
+                          const isCounted = idx < effectiveFilledBeads;
+                          const isLatest = effectiveFilledBeads > 0 && idx === effectiveFilledBeads - 1;
                           const r = isLatest ? 7.3 : 6.1;
                           const activeGradId = getBeadMaterialDef(miniBeadStyle).svgGradientId;
                           const fillId = isCounted ? `url(#${activeGradId})` : 'url(#miniBeadOffWhite)';
@@ -3804,26 +4021,42 @@ export const FloatingQuickDock: React.FC = () => {
                           y="108"
                           textAnchor="middle"
                           fill="#faf6ee"
-                          fontSize={activeTarget >= 100 ? '20' : '24'}
+                          fontSize={
+                            isChallengeTab
+                              ? effectiveCount >= 100000
+                                ? '18'
+                                : effectiveCount >= 10000
+                                  ? '21'
+                                  : '24'
+                              : activeTarget >= 100
+                                ? '20'
+                                : '24'
+                          }
                           fontWeight="800"
                         >
-                          {formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
+                          {isChallengeTab
+                            ? formatDigits(effectiveCount.toLocaleString('en-US'), isAr)
+                            : formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
                         </text>
                         <text
                           x="110"
                           y="128"
                           textAnchor="middle"
                           fill="#fde68a"
-                          fontSize="11.5"
+                          fontSize={isChallengeTab ? '10' : '11.5'}
                           fontWeight="700"
                         >
-                          {miniTasbih.count >= activeTarget
+                          {isChallengeTab
                             ? isAr
-                              ? 'تمّت ✓'
-                              : 'Done ✓'
-                            : isAr
-                              ? 'اضغط للتسبيح'
-                              : 'Tap to count'}
+                              ? `باقي ${formatDigits(challengeStarRemainder.toLocaleString('en-US'), isAr)} للنجمة`
+                              : `${challengeStarRemainder.toLocaleString('en-US')} to star`
+                            : miniTasbih.count >= activeTarget
+                              ? isAr
+                                ? 'تمّت ✓'
+                                : 'Done ✓'
+                              : isAr
+                                ? 'اضغط للتسبيح'
+                                : 'Tap to count'}
                         </text>
                       </svg>
                     </button>
@@ -3851,8 +4084,8 @@ export const FloatingQuickDock: React.FC = () => {
                   </div>
                 )}
 
-                {/* Continuous Active Challenge Live Badge (e.g. Million Salawat / Million Istighfar) */}
-                {matchingChallenge && (
+                {/* Continuous Active Challenge Live Badge (Wird mode only — hidden in Challenge tab to avoid duplication) */}
+                {!isChallengeTab && matchingChallenge && (
                   <div className="rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-2.5 py-1.5 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-extrabold">
                       <span className="inline-flex items-center gap-1 text-[#fde68a] min-w-0">
@@ -3879,23 +4112,48 @@ export const FloatingQuickDock: React.FC = () => {
                   </div>
                 )}
 
-                {/* Bottom Row: Total + Reset */}
+                {/* Bottom Row */}
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-bold text-[#d9ceb8]">
-                    {isAr
-                      ? `الإجمالي: ${formatDigits(String(miniTasbih.total), isAr)}`
-                      : `Total: ${miniTasbih.total}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearTasbihAutoAdvance();
-                      updateMiniTasbih((p) => ({ ...p, count: 0 }));
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
-                  >
-                    {isAr ? 'تصفير' : 'Reset'}
-                  </button>
+                  {isChallengeTab && activeMiniChallenge ? (
+                    <>
+                      <span className="font-bold text-[#d9ceb8] tabular-nums">
+                        {isAr
+                          ? `الهدف: ${formatDigits(activeMiniChallenge.target.toLocaleString('en-US'), isAr)}`
+                          : `Target: ${activeMiniChallenge.target.toLocaleString('en-US')}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDhikrPickerOpen(false);
+                          setFormulaDrawerOpen(false);
+                          setExpanded(false);
+                          setSubPanel('none');
+                          openDhikrChallengePage();
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
+                      >
+                        {isAr ? 'كل التحديات' : 'All Challenges'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-bold text-[#d9ceb8]">
+                        {isAr
+                          ? `الإجمالي: ${formatDigits(String(miniTasbih.total), isAr)}`
+                          : `Total: ${miniTasbih.total}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearTasbihAutoAdvance();
+                          updateMiniTasbih((p) => ({ ...p, count: 0 }));
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
+                      >
+                        {isAr ? 'تصفير' : 'Reset'}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -4452,21 +4710,19 @@ export const FloatingQuickDock: React.FC = () => {
             <BookOpen className="w-4 h-4" />
           </button>
 
-          {/* 3. FLOATING TASBIH OVERLAY (HEART MODE + BEADS MODE — OPENS RIGHT BESIDE THE JEWEL!) */}
+          {/* 2. FLOATING TASBIH OVERLAY (WIRD + CHALLENGE, HEART + BEADS — IDENTICAL TO ANDROID!) */}
           <button
             type="button"
             onClick={() =>
               setSubPanel((prev) => (prev === 'tasbih' ? 'none' : 'tasbih'))
             }
-            title={isAr ? 'الورد والتحدي' : 'Wird & Challenge'}
-            aria-label={isAr ? 'الورد والتحدي' : 'Wird & Challenge'}
-            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
-              subPanel === 'tasbih'
-                ? 'bg-[#125d49] ring-2 ring-[var(--zahed-gold)]'
-                : 'bg-[#0d4a3a] hover:bg-[#125d49]'
+            title={isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
+            aria-label={isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
+            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'tasbih' ? 'ring-2 ring-[var(--zahed-gold)]' : ''
             }`}
           >
-            <TriColorHeartBadge className="w-5 h-5 sm:w-6 sm:h-6" />
+            <Moon className="w-4 h-4" />
           </button>
 
           {/* 4. CUTE MINI VINTAGE RADIO (+ QURAN & ADHKAR UNDERNEATH) — Warm Brass/Amber */}

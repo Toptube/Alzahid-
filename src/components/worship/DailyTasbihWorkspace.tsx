@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -15,6 +18,7 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  SlidersHorizontal,
   Sun,
   Sunrise,
   Sunset,
@@ -48,6 +52,12 @@ import {
   DHIKR_CHALLENGES_UPDATED_EVENT,
   FORMULA_UPDATED_EVENT,
   getChallengeBadges,
+  getChallengeDailyPace,
+  getChallengeEndDateIso,
+  getChallengeRemainingCount,
+  getChallengeRemainingDays,
+  getChallengeTodayCount,
+  getChallengeTodayRemaining,
   loadActiveSalawatFormulaId,
   loadDhikrChallenges,
   loadSalawatOverrideByItemMap,
@@ -82,10 +92,11 @@ import {
   HEART_TAP_TIMING,
   HeartPurificationStage,
   IstighfarFormulaModal,
+  TasbihSensorySettingsContent,
   TriColorHeartBadge,
   type HeartSensorySettings,
 } from './HeartPurificationStage';
-import { ChallengeBadgeRow, DhikrChallengesCard, SalawatFormulaModal } from './DhikrChallengesCard';
+import { SalawatFormulaModal } from './DhikrChallengesCard';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 import { DailyAchievementModal } from './DailyAchievementModal';
@@ -291,7 +302,7 @@ const SECTION_ORDER: WirdSectionId[] = [
 ];
 
 export const DailyTasbihWorkspace: React.FC = () => {
-  const { locale, theme } = useApp();
+  const { locale, theme, navigate } = useApp();
   const isAr = locale === 'ar';
   const isDark = theme === 'dark';
   const ui = TASBIH_UI_STRINGS[locale] || TASBIH_UI_STRINGS.en;
@@ -303,6 +314,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [totalsOpen, setTotalsOpen] = useState(false);
   const [wirdListOpen, setWirdListOpen] = useState(false);
+  const [detailsBoxOpen, setDetailsBoxOpen] = useState(false);
+  const [openDetailSub, setOpenDetailSub] = useState<
+    'style' | 'achievement' | 'presleep' | 'sound' | null
+  >(null);
+  const [wirdPaused, setWirdPaused] = useState(false);
+  const [challengeResetConfirm, setChallengeResetConfirm] = useState(false);
 
   // Smooth Framer Motion imperative controls for Classic 33-Bead Misbaha (no abrupt CSS snaps)
   const [, setIsPressingTap] = useState(false);
@@ -638,8 +655,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
     };
   }, []);
 
-  // Contained scroll refs + Million Challenge anchor ref
-  const challengesSectionRef = useRef<HTMLDivElement | null>(null);
+  // Contained scroll refs
   const middleScrollRef = useRef<HTMLDivElement | null>(null);
   const phraseDropdownScrollRef = useRef<HTMLDivElement | null>(null);
   const desktopWirdScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1436,7 +1452,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
     tasselSwayControls,
   ]);
 
-  const effectiveTapHandler = isChallengeMode ? handleChallengeTap : handleIncrementCount;
+  const handleWirdTapGuarded = useCallback(() => {
+    if (wirdPaused) return;
+    handleIncrementCount();
+  }, [wirdPaused, handleIncrementCount]);
+
+  const effectiveTapHandler = isChallengeMode ? handleChallengeTap : handleWirdTapGuarded;
 
   // Reset current dhikr count
   const handleResetCurrent = useCallback(() => {
@@ -1457,8 +1478,23 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const handleChallengeReset = useCallback(() => {
     if (!selectedChallenge) return;
     setDhikrChallenges(updateDhikrChallenge(selectedChallenge.id, { count: 0, todayCount: 0 }));
+    setChallengeResetConfirm(false);
     scheduleUnifiedPrefsNativeSync(undefined, 600);
   }, [selectedChallenge]);
+
+  const handleStepChallenge = useCallback(
+    (delta: number) => {
+      if (dhikrChallenges.length <= 1) return;
+      const idx = dhikrChallenges.findIndex((c) => c.id === selectedChallenge?.id);
+      const nextIdx = (idx + delta + dhikrChallenges.length) % dhikrChallenges.length;
+      const next = dhikrChallenges[nextIdx];
+      if (next) {
+        setActiveChallengeId(next.id);
+        setChallengeResetConfirm(false);
+      }
+    },
+    [dhikrChallenges, selectedChallenge?.id]
+  );
 
   // Change target for current dhikr (preset or custom)
   const handleSetTarget = useCallback(
@@ -1976,39 +2012,23 @@ export const DailyTasbihWorkspace: React.FC = () => {
     >
       <ArabesquePatternBg isDark={isDark} />
 
-      {/* Fixed Single-Row Top Header — 4 clean icon buttons: Prev, Next, Sound, Settings */}
+      {/* Fixed Single-Row Top Header — Back Arrow + «السبحة» + Single Settings Gear */}
       <div className="relative z-10 shrink-0 w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1">
         <header className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-3">
-          {/* Start Side: Prev + Next */}
-          <div className="flex items-center gap-1 shrink-0">
+          {/* Start Side: Back Arrow */}
+          <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={() => handleStepItem(-1)}
-              title={ui.prevBtn}
-              aria-label={ui.prevBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+              onClick={() => navigate({ view: 'home' })}
+              title={isAr ? 'رجوع' : 'Back'}
+              aria-label={isAr ? 'رجوع' : 'Back'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
                   : 'bg-[#faf4e4]/92 border-[#C8A24A]/40 text-[#0F3D2E] hover:bg-[#efe4ca]'
               }`}
             >
-              {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{ui.prevBtn}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStepItem(1)}
-              title={ui.nextBtn}
-              aria-label={ui.nextBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-                isDark
-                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
-              }`}
-            >
-              <span className="hidden sm:inline">{ui.nextBtn}</span>
-              {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              {isAr ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
             </button>
           </div>
 
@@ -2020,30 +2040,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
             />
           </div>
 
-          {/* End Side: Sound + Unified Settings */}
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={toggleSound}
-              title={prefs.soundEnabled ? ui.soundOnLabel : ui.soundOffLabel}
-              aria-label={prefs.soundEnabled ? ui.soundOnLabel : ui.soundOffLabel}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                prefs.soundEnabled
-                  ? isDark
-                    ? 'bg-[#134234]/85 border-[#cfa958]/45 text-[#f2d68d]'
-                    : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                  : isDark
-                  ? 'bg-[#09241c]/80 border-white/10 text-[#9cb1a7]'
-                  : 'bg-[#efe6d0] border-[#a88233]/25 text-[#67776e]'
-              }`}
-            >
-              {prefs.soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              )}
-            </button>
-
+          {/* End Side: Single Settings Gear */}
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -2108,8 +2106,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={!isChallengeMode}
-                onClick={() => setTasbihMode('wird')}
-                className={`min-w-[88px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                onClick={() => {
+                  setTasbihMode('wird');
+                  setDetailsBoxOpen(false);
+                  setOpenDetailSub(null);
+                  setChallengeResetConfirm(false);
+                }}
+                className={`min-w-[84px] px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                   !isChallengeMode
                     ? isDark
                       ? 'bg-gradient-to-b from-[#DFBC66] to-[#B6892E] text-[#082018] shadow-sm'
@@ -2125,8 +2128,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={isChallengeMode}
-                onClick={() => setTasbihMode('challenge')}
-                className={`min-w-[88px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                onClick={() => {
+                  setTasbihMode('challenge');
+                  setDetailsBoxOpen(false);
+                  setOpenDetailSub(null);
+                  setPhraseDropdownOpen(false);
+                }}
+                className={`min-w-[84px] px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                   isChallengeMode
                     ? isDark
                       ? 'bg-gradient-to-b from-[#DFBC66] to-[#B6892E] text-[#082018] shadow-sm'
@@ -2142,53 +2150,50 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
             {isChallengeMode && selectedChallenge ? (
               /* ===============================================================
-                  CHALLENGE MODE CARD (Switcher + Badges + Next Star + Details)
+                  CLEAN CHALLENGE MODE HEADER: Single-line ← Current Challenge → + Dhikr
                  =============================================================== */
               <div className="relative w-full max-w-xl">
                 <div
-                  className={`relative rounded-3xl border overflow-hidden px-4 sm:px-6 py-3.5 space-y-2.5 transition-all ${
+                  className={`relative rounded-3xl border overflow-hidden px-4 sm:px-6 py-3 space-y-2 transition-all ${
                     isDark
-                      ? 'bg-[#0B2E24]/92 border-[#C8A24A]/55 shadow-[0_10px_28px_rgba(0,0,0,0.38)]'
-                      : 'bg-[#FAF6EB]/95 border-[#C8A24A]/55 shadow-[0_8px_24px_rgba(15,61,46,0.09)]'
+                      ? 'bg-[#0B2E24]/92 border-[#C8A24A]/50 shadow-[0_10px_28px_rgba(0,0,0,0.34)]'
+                      : 'bg-[#FAF6EB]/95 border-[#C8A24A]/55 shadow-[0_8px_24px_rgba(15,61,46,0.08)]'
                   }`}
                 >
-                  {/* Challenge Switcher Pills + Details Button */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {dhikrChallenges.map((ch) => {
-                        const active = ch.id === selectedChallenge.id;
-                        return (
-                          <button
-                            key={ch.id}
-                            type="button"
-                            onClick={() => setActiveChallengeId(ch.id)}
-                            className={`px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer ${
-                              active
-                                ? isDark
-                                  ? 'bg-[#195441] border-[#F0CF80] text-[#FFF1C7]'
-                                  : 'bg-[#0F3D2E] border-[#C8A24A] text-[#FAF3DD]'
-                                : isDark
-                                  ? 'bg-[#08221A]/85 border-[#C8A24A]/30 text-[#D7C496] hover:border-[#C8A24A]/60'
-                                  : 'bg-[#F3EBD6] border-[#C8A24A]/35 text-[#1B4A3A] hover:bg-[#EAE0C5]'
-                            }`}
-                          >
-                            {isAr ? ch.titleAr : ch.titleEn}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {/* Single slim row: ← Current Challenge Name → */}
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleStepChallenge(-1)}
+                      aria-label={isAr ? 'التحدي السابق' : 'Previous Challenge'}
+                      className={`w-7 h-7 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                        isDark
+                          ? 'bg-[#08221A]/85 border-[#C8A24A]/35 text-[#E8CB7D] hover:border-[#F0CF80]'
+                          : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#0F3D2E] hover:bg-[#E5D7B2]'
+                      }`}
+                    >
+                      {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                    </button>
+
+                    <span
+                      className={`text-xs sm:text-[13px] font-extrabold truncate text-center ${
+                        isDark ? 'text-[#F6DF9F]' : 'text-[#0F3D2E]'
+                      }`}
+                    >
+                      {isAr ? selectedChallenge.titleAr : selectedChallenge.titleEn}
+                    </span>
 
                     <button
                       type="button"
-                      onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
-                      className={`px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                      onClick={() => handleStepChallenge(1)}
+                      aria-label={isAr ? 'التحدي التالي' : 'Next Challenge'}
+                      className={`w-7 h-7 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                         isDark
-                          ? 'bg-[#113D2F] border-[#DFBC66]/55 text-[#F6DF9F] hover:bg-[#164E3C]'
-                          : 'bg-[#EFE4C7] border-[#C8A24A]/55 text-[#0F3D2E] hover:bg-[#E5D7B2]'
+                          ? 'bg-[#08221A]/85 border-[#C8A24A]/35 text-[#E8CB7D] hover:border-[#F0CF80]'
+                          : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#0F3D2E] hover:bg-[#E5D7B2]'
                       }`}
                     >
-                      <Trophy className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
-                      <span>{isAr ? 'التفاصيل' : 'Details'}</span>
+                      {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                     </button>
                   </div>
 
@@ -2217,55 +2222,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       </p>
                     )}
                   </div>
-
-                  {/* Badges Row + Formula Picker (remaining-to-star shown once inside counter) */}
-                  <div className="flex flex-col items-center gap-2 pt-0.5">
-                    <ChallengeBadgeRow
-                      challengeId={selectedChallenge.id}
-                      count={selectedChallenge.count}
-                      isAr={isAr}
-                      isDark={isDark}
-                      compact
-                      showRemainingSubtitle={false}
-                    />
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-
-                      {selectedChallenge.category === 'salawat' && (
-                        <button
-                          type="button"
-                          onClick={() => setSalawatModalOpen(true)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
-                            isDark
-                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
-                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
-                          }`}
-                        >
-                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                          <span>{compactHeaderCopy.changeFormula}</span>
-                        </button>
-                      )}
-
-                      {selectedChallenge.category === 'istighfar' && (
-                        <button
-                          type="button"
-                          onClick={() => setIstighfarModalOpen(true)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
-                            isDark
-                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
-                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
-                          }`}
-                        >
-                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                          <span>{compactHeaderCopy.changeFormula}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
               </div>
             ) : (
             /* ===============================================================
-                SLEEK ORNATE DHIKR CARD (with Gold Filigree Corners) + Mobile Wird Drawer Trigger
+                SLEEK ORNATE DHIKR CARD — One Big Line + One Small «٠ / ٣٣» Line
+                Tapping opens the Dhikr & Formula Switcher list
                =============================================================== */
             <div className="relative w-full max-w-xl">
               <div
@@ -2282,7 +2244,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     isDark ? 'border-[#C8A24A]/22' : 'border-[#C8A24A]/32'
                   }`}
                 />
-                {/* Side Geometric Rosette Accents (echoing mockup gold stars) */}
                 <RosetteIcon
                   className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-1.5 w-4 h-4 opacity-50 ${
                     isDark ? 'text-[#DFC178]' : 'text-[#C8A24A]'
@@ -2294,100 +2255,48 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   }`}
                 />
 
-                {/* Main Clickable Dhikr Area -> Opens Quick Dhikr Switcher Dropdown */}
-                <div className="relative z-10 px-6 sm:px-8 pt-3 pb-2.5 flex flex-col items-center text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhraseDropdownOpen((v) => !v);
-                      setMobilePanelOpen(false);
-                    }}
-                    aria-expanded={phraseDropdownOpen}
-                    className="w-full flex flex-col items-center justify-center gap-1 cursor-pointer focus:outline-none group"
+                {/* Clickable Dhikr Area -> Opens Formulas / Wird Switcher */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhraseDropdownOpen((v) => !v);
+                    setMobilePanelOpen(false);
+                  }}
+                  aria-expanded={phraseDropdownOpen}
+                  className="relative z-10 w-full px-6 sm:px-8 pt-3 pb-2.5 flex flex-col items-center text-center gap-1 cursor-pointer focus:outline-none group"
+                >
+                  <span
+                    dir="rtl"
+                    className={`font-arabic font-bold transition-colors whitespace-normal break-words ${
+                      displayDhikrText.length > 180
+                        ? 'text-sm sm:text-base leading-relaxed'
+                        : displayDhikrText.length > 85
+                          ? 'text-base sm:text-lg leading-relaxed'
+                          : displayDhikrText.length > 42
+                            ? 'text-lg sm:text-xl leading-snug'
+                            : displayDhikrText.length > 24
+                              ? 'text-xl sm:text-2xl leading-snug'
+                              : 'text-2xl sm:text-3xl leading-snug'
+                    } ${isDark ? 'text-[#FCF3DA] group-hover:text-[#FFF9E8]' : 'text-[#0F3D2E] group-hover:text-[#15523D]'}`}
                   >
-                    <span
-                      dir="rtl"
-                      className={`font-arabic font-bold transition-colors whitespace-normal break-words ${
-                        displayDhikrText.length > 180
-                          ? 'text-sm sm:text-base leading-relaxed'
-                          : displayDhikrText.length > 85
-                            ? 'text-base sm:text-lg leading-relaxed'
-                            : displayDhikrText.length > 42
-                              ? 'text-lg sm:text-xl leading-snug'
-                              : displayDhikrText.length > 24
-                                ? 'text-xl sm:text-2xl leading-snug'
-                                : 'text-2xl sm:text-3xl leading-snug'
-                      } ${isDark ? 'text-[#FCF3DA] group-hover:text-[#FFF9E8]' : 'text-[#0F3D2E] group-hover:text-[#15523D]'}`}
-                    >
-                      {displayDhikrText}
+                    {displayDhikrText}
+                  </span>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold tabular-nums ${
+                      isDark ? 'text-[#DFC278]' : 'text-[#6B5422]'
+                    }`}
+                  >
+                    <span>
+                      {formatCountDigits(activeCount, isAr)} / {formatCountDigits(activeTarget, isAr)}
                     </span>
-
-                    {!isAr && displayTransliteration && (
-                      <span
-                        dir="ltr"
-                        className={`text-xs sm:text-[13px] font-medium tracking-wide whitespace-normal break-words max-w-full ${
-                          isDark ? 'text-[#DFC278]' : 'text-[#B08A38]'
-                        }`}
-                      >
-                        {displayTransliteration}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Single clean row: ONE contextual pill at a time */}
-                  <div className="mt-1.5 flex items-center justify-center">
-                    {activeIsSalawat ? (
-                      <button
-                        type="button"
-                        onClick={() => setSalawatModalOpen(true)}
-                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
-                          isDark
-                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
-                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
-                        }`}
-                      >
-                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                        <span>{isAr ? 'صيغ الصلاة ﷺ' : 'Salawat Formulas'}</span>
-                      </button>
-                    ) : activeIsIstighfar ? (
-                      <button
-                        type="button"
-                        onClick={() => setIstighfarModalOpen(true)}
-                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
-                          isDark
-                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
-                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
-                        }`}
-                      >
-                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                        <span>{compactHeaderCopy.changeFormula}</span>
-                      </button>
+                    {phraseDropdownOpen ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPhraseDropdownOpen((v) => !v);
-                          setMobilePanelOpen(false);
-                        }}
-                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-[#08211A]/85 text-[#DFC278] border border-[#C8A24A]/30 hover:border-[#DFC278]'
-                            : 'bg-[#F0E8D4] text-[#6B5422] border border-[#C8A24A]/35 hover:bg-[#E7DCBF]'
-                        }`}
-                      >
-                        <span>
-                          {compactHeaderCopy.dailyWirdBadge} • {formatCountDigits(activeCount, isAr)}/
-                          {formatCountDigits(activeTarget, isAr)}
-                        </span>
-                        {phraseDropdownOpen ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                      <ChevronDown className="w-3.5 h-3.5" />
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               </div>
 
               {/* Interactive Active Tasbih Quick-Switch Dropdown */}
@@ -2400,11 +2309,61 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       : 'bg-[#fffdf8] border-[#C8A24A]/55'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 px-2 py-1 border-b border-[#cfa958]/20">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 border-b border-[#cfa958]/20">
                     <span className={`text-[11px] font-extrabold ${isDark ? 'text-[#e8c673]' : 'text-[#845f18]'}`}>
                       {compactHeaderCopy.pickDhikr} • {ui.prayers[state.activePrayer]}
                     </span>
                     <div className="flex items-center gap-1.5">
+                      {activeIsSalawat && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPhraseDropdownOpen(false);
+                            setSalawatModalOpen(true);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                            isDark
+                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8]'
+                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E]'
+                          }`}
+                        >
+                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                          <span>{isAr ? 'صيغ الصلاة ﷺ' : 'Formulas'}</span>
+                        </button>
+                      )}
+                      {activeIsIstighfar && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPhraseDropdownOpen(false);
+                            setIstighfarModalOpen(true);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                            isDark
+                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8]'
+                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E]'
+                          }`}
+                        >
+                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                          <span>{compactHeaderCopy.changeFormula}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhraseDropdownOpen(false);
+                          setCustomGoalInput(String(activeTarget));
+                          setCustomGoalModalOpen(true);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                          isDark
+                            ? 'bg-[#0c3026] border-[#cfa958]/40 text-[#f0d693]'
+                            : 'bg-[#F0E8D4] border-[#C8A24A]/45 text-[#0F3D2E]'
+                        }`}
+                      >
+                        <Target className="w-3 h-3 text-[#C8A24A]" />
+                        <span>{ui.goalBtn}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -2431,6 +2390,34 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  </div>
+
+                  {/* Quick Prev / Next Dhikr Row inside Picker */}
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <button
+                      type="button"
+                      onClick={() => handleStepItem(-1)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                        isDark
+                          ? 'bg-[#0c3026] border-[#cfa958]/30 text-[#ebd08e]'
+                          : 'bg-[#faf4e4] border-[#C8A24A]/35 text-[#0F3D2E]'
+                      }`}
+                    >
+                      {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+                      <span>{ui.prevBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepItem(1)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                        isDark
+                          ? 'bg-[#0c3026] border-[#cfa958]/30 text-[#ebd08e]'
+                          : 'bg-[#faf4e4] border-[#C8A24A]/35 text-[#0F3D2E]'
+                      }`}
+                    >
+                      <span>{ui.nextBtn}</span>
+                      {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
 
                   <div className="space-y-1">
@@ -2499,8 +2486,20 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 <div className="lg:hidden mt-2">{renderWirdSidePanel(mobileWirdScrollRef)}</div>
               )}
 
-              {/* Subtle status notice in classic beads mode */}
-              {completedTapNotice && tasbihVisualMode === 'beads' && (
+              {/* Subtle paused or completion status notice */}
+              {wirdPaused && (
+                <p
+                  role="status"
+                  className={`mt-1 text-center text-[11px] font-bold ${
+                    isDark ? 'text-amber-300' : 'text-amber-800'
+                  }`}
+                >
+                  {isAr
+                    ? 'متوقف مؤقتاً — اضغط «استئناف» للمتابعة'
+                    : 'Paused — tap Resume to continue'}
+                </p>
+              )}
+              {!wirdPaused && completedTapNotice && tasbihVisualMode === 'beads' && (
                 <p
                   role="status"
                   className={`mt-1 text-center text-[11px] font-bold ${
@@ -2508,114 +2507,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   }`}
                 >
                   {isAr
-                    ? '✓ تم إتمام هذا الذكر — اضغط «إعادة» أو اختر تسبيحاً من القائمة'
+                    ? '✓ تم إتمام هذا الذكر — اضغط «تصفير» أو اختر تسبيحاً من القائمة'
                     : '✓ Completed! Tap Reset or pick another dhikr above.'}
                 </p>
               )}
             </div>
             )}
-
-            {/* ===============================================================
-                COUNTER VISUAL STYLE SWITCH: «شكل العدّاد: تطهير القلب | السبحة»
-                + Bead color swatches cleanly shown when Beads mode is active
-               =============================================================== */}
-            <div className="w-full max-w-xl flex flex-col items-center justify-center gap-1.5 px-0.5">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <span
-                  className={`text-[11px] font-bold ${
-                    isDark ? 'text-[#C8B994]' : 'text-[#5A523B]'
-                  }`}
-                >
-                  {isAr ? 'شكل العدّاد:' : 'Counter style:'}
-                </span>
-                <div
-                  role="tablist"
-                  aria-label={isAr ? 'شكل العدّاد' : 'Counter Style'}
-                  className={`inline-flex items-center p-0.5 rounded-full border ${
-                    isDark
-                      ? 'bg-[#08221A]/90 border-[#C8A24A]/40'
-                      : 'bg-[#F5EEDB] border-[#C8A24A]/45 shadow-xs'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tasbihVisualMode === 'heart'}
-                    onClick={() => {
-                      manualHeartOverrideRef.current = true;
-                      setTasbihVisualMode('heart');
-                    }}
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                      tasbihVisualMode === 'heart'
-                        ? isDark
-                          ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] text-[#FCF0C8] shadow-sm'
-                          : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
-                        : isDark
-                        ? 'text-[#D8CFAF] hover:text-[#FFF3CF]'
-                        : 'text-[#244A3C] hover:text-[#0F3D2E]'
-                    }`}
-                  >
-                    <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
-                    <span>{compactHeaderCopy.heartMode}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tasbihVisualMode === 'beads'}
-                    onClick={() => {
-                      manualHeartOverrideRef.current = false;
-                      setTasbihVisualMode('beads');
-                    }}
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                      tasbihVisualMode === 'beads'
-                        ? isDark
-                          ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] text-[#FCF0C8] shadow-sm'
-                          : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
-                        : isDark
-                        ? 'text-[#D8CFAF] hover:text-[#FFF3CF]'
-                        : 'text-[#244A3C] hover:text-[#0F3D2E]'
-                    }`}
-                  >
-                    <SmallBeadsIcon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isAr ? 'السبحة' : 'Beads'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 6 Circular Bead Color Swatches (shown cleanly in Classic Beads style) */}
-              {tasbihVisualMode === 'beads' && (
-                <div
-                  className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-full border shrink-0 ${
-                    isDark
-                      ? 'bg-[#092820]/88 border-[#C8A24A]/32'
-                      : 'bg-[#FAF6EB]/92 border-[#C8A24A]/38 shadow-[0_3px_10px_rgba(15,61,46,0.06)]'
-                  }`}
-                >
-                  {BEAD_THEMES.map((themeItem) => {
-                    const selected = beadThemeId === themeItem.id;
-                    return (
-                      <motion.button
-                        key={themeItem.id}
-                        type="button"
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => setBeadThemeId(themeItem.id)}
-                        title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
-                        aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
-                        aria-pressed={selected}
-                        className={`zahed-motion-surface w-[21px] h-[21px] sm:w-6 sm:h-6 rounded-full transition-transform cursor-pointer border shrink-0 ${
-                          selected
-                            ? 'scale-110 ring-2 ring-[#C8A24A] border-white shadow-sm'
-                            : 'opacity-85 hover:opacity-100 hover:scale-105 border-white/40'
-                        }`}
-                        style={{
-                          background: `radial-gradient(circle at 32% 28%, ${themeItem.darkStops[0]}, ${themeItem.swatch} 55%, ${themeItem.darkStops[3]})`,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </div>
 
             {/* ===============================================================
                 CENTERPIECE: CLOUD OF MERCY & HEART PURIFICATION  OR  SLIDING 33-BEAD MISBAHA
@@ -2957,22 +2854,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       )}
                 </motion.span>
 
-                {/* "من ٣٣" or "من ١٬٠٠٠٬٠٠٠" */}
-                <span
-                  className={`text-sm sm:text-base font-bold tabular-nums ${
-                    isDark ? 'text-[#e9dcba]' : 'text-[#395548]'
-                  }`}
-                >
-                  {isChallengeMode && selectedChallenge
-                    ? `${ui.ofWord} ${formatCountDigits(selectedChallenge.target, isAr)}`
-                    : heartSensory.countDirection === 'down'
-                      ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(activeTarget, isAr)}`
-                      : `${ui.ofWord} ${formatCountDigits(activeTarget, isAr)}`}
-                </span>
-
                 {/* Glowing Gold Progress Bar + Smooth Framer Motion Circular Knob */}
                 <div
-                  className={`relative w-28 sm:w-36 h-2 rounded-full overflow-visible border mt-0.5 ${
+                  className={`relative w-28 sm:w-36 h-2 rounded-full overflow-visible border mt-1 ${
                     isDark
                       ? 'bg-[#071f18]/80 border-[#cfa958]/45'
                       : 'bg-[#dfd3b5]/85 border-[#C8A24A]/45'
@@ -3009,9 +2893,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   />
                 </div>
 
-                {/* Remaining / Completed Label */}
+                {/* Single Clean Subtitle Line */}
                 <span
-                  className={`text-xs sm:text-sm font-bold tabular-nums ${
+                  className={`text-xs sm:text-sm font-bold tabular-nums mt-0.5 ${
                     !isChallengeMode && remaining === 0
                       ? isDark
                         ? 'text-emerald-300'
@@ -3028,8 +2912,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     : remaining === 0
                       ? ui.completedWord
                       : heartSensory.countDirection === 'down'
-                        ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(activeCount, isAr)}`
-                        : `${ui.remainingWord} ${formatCountDigits(remaining, isAr)}`}
+                        ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(activeTarget, isAr)}`
+                        : `${ui.ofWord} ${formatCountDigits(activeTarget, isAr)}`}
                 </span>
               </motion.button>
             </motion.div>
@@ -3037,33 +2921,51 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </AnimatePresence>
 
             {/* ===============================================================
-                PRIMARY CONTROLS: Goal/Details | + Count | Reset/Pause
+                PRIMARY CONTROLS ROW: Reset | Big + | Pause / Resume
                =============================================================== */}
             <div className="flex items-center justify-center gap-6 sm:gap-10 pb-0.5">
               {isChallengeMode && selectedChallenge ? (
                 <>
-                  {/* Details Button -> Opens full DhikrChallengePage */}
+                  {/* Reset Challenge (2-tap safe confirmation) */}
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.93 }}
-                    onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
+                    onClick={() => {
+                      if (challengeResetConfirm) {
+                        handleChallengeReset();
+                      } else {
+                        setChallengeResetConfirm(true);
+                      }
+                    }}
                     className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
                   >
                     <span
                       className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
-                        isDark
-                          ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                          : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                        challengeResetConfirm
+                          ? 'bg-rose-600 border-rose-400 text-white'
+                          : isDark
+                            ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                            : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
                       }`}
                     >
-                      <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
+                      <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
                     </span>
                     <span
                       className={`text-xs sm:text-sm font-bold ${
-                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                        challengeResetConfirm
+                          ? 'text-rose-500 dark:text-rose-300'
+                          : isDark
+                            ? 'text-[#e7d4a5]'
+                            : 'text-[#204437]'
                       }`}
                     >
-                      {isAr ? 'التفاصيل' : 'Details'}
+                      {challengeResetConfirm
+                        ? isAr
+                          ? 'تأكيد التصفير؟'
+                          : 'Confirm?'
+                        : isAr
+                          ? 'تصفير'
+                          : 'Reset'}
                     </span>
                   </motion.button>
 
@@ -3072,7 +2974,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     type="button"
                     whileTap={{ scale: 0.92 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-                    onClick={handleChallengeTap}
+                    onClick={() => {
+                      if (challengeResetConfirm) setChallengeResetConfirm(false);
+                      handleChallengeTap();
+                    }}
                     {...tapZonePointerHandlers}
                     className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
                   >
@@ -3095,6 +3000,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     type="button"
                     whileTap={{ scale: 0.93 }}
                     onClick={() => {
+                      setChallengeResetConfirm(false);
                       setDhikrChallenges(
                         updateDhikrChallenge(selectedChallenge.id, {
                           active: !selectedChallenge.active,
@@ -3134,61 +3040,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 </>
               ) : (
                 <>
-                  {/* Goal Button — opens Unified Presets (33/100/1000/10000) + Custom Target Modal */}
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.93 }}
-                    onClick={() => {
-                      setCustomGoalInput(String(activeTarget));
-                      setCustomGoalModalOpen(true);
-                    }}
-                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
-                  >
-                    <span
-                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
-                        customGoalModalOpen
-                          ? isDark
-                            ? 'bg-[#195340] border-[#f0cf80] text-[#f8e4ae]'
-                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#faf3de]'
-                          : isDark
-                            ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                            : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
-                      }`}
-                    >
-                      <Target className="w-5 h-5 sm:w-6 sm:h-6" />
-                    </span>
-                    <span
-                      className={`text-xs sm:text-sm font-bold tabular-nums ${
-                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
-                      }`}
-                    >
-                      {ui.goalBtn} ({formatCountDigits(activeTarget, isAr)})
-                    </span>
-                  </motion.button>
-
-                  {/* Main + Count Button (Silky Framer Motion Spring Tap, ZERO Square Outline!) */}
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.92 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-                    onClick={handleIncrementCount}
-                    {...tapZonePointerHandlers}
-                    className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
-                  >
-                    <span
-                      className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
-                    >
-                      <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
-                    </span>
-                    <span
-                      className={`text-sm font-extrabold ${
-                        isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
-                      }`}
-                    >
-                      {ui.countBtn}
-                    </span>
-                  </motion.button>
-
                   {/* Reset Button */}
                   <motion.button
                     type="button"
@@ -3210,45 +3061,582 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
                       }`}
                     >
-                      {ui.resetBtn}
+                      {isAr ? 'تصفير' : ui.resetBtn}
+                    </span>
+                  </motion.button>
+
+                  {/* Main + Count Button */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                    onClick={handleWirdTapGuarded}
+                    {...tapZonePointerHandlers}
+                    className={`zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation ${
+                      wirdPaused ? 'opacity-65' : ''
+                    }`}
+                  >
+                    <span
+                      className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
+                    >
+                      <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
+                    </span>
+                    <span
+                      className={`text-sm font-extrabold ${
+                        isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
+                      }`}
+                    >
+                      {ui.countBtn}
+                    </span>
+                  </motion.button>
+
+                  {/* Pause / Resume Wird Button */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.93 }}
+                    onClick={() => setWirdPaused((p) => !p)}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                        wirdPaused
+                          ? 'bg-emerald-600 border-emerald-400 text-white'
+                          : isDark
+                            ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                            : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                      }`}
+                    >
+                      {wirdPaused ? (
+                        <Play className="w-5 h-5 sm:w-6 sm:h-6" />
+                      ) : (
+                        <Pause className="w-5 h-5 sm:w-6 sm:h-6" />
+                      )}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-bold ${
+                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                      }`}
+                    >
+                      {wirdPaused
+                        ? isAr
+                          ? 'استئناف'
+                          : 'Resume'
+                        : isAr
+                          ? 'إيقاف مؤقت'
+                          : 'Pause'}
                     </span>
                   </motion.button>
                 </>
               )}
             </div>
+
+            {/* ===============================================================
+                SINGLE COLLAPSIBLE «تفاصيل» BOX (Starts Closed; 1 Inner Section at a Time)
+               =============================================================== */}
+            <div className="w-full max-w-xl pt-1">
+              <div
+                className={`rounded-2xl border overflow-hidden transition-colors ${
+                  isDark
+                    ? 'bg-[#09261E]/90 border-[#C8A24A]/35'
+                    : 'bg-[#FAF6EC]/95 border-[#C8A24A]/45'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-expanded={detailsBoxOpen}
+                  onClick={() => {
+                    setDetailsBoxOpen((v) => {
+                      if (v) setOpenDetailSub(null);
+                      return !v;
+                    });
+                  }}
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8A24A]" />
+                    <span>{isAr ? 'تفاصيل' : 'Details'}</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                      detailsBoxOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {detailsBoxOpen && (
+                  <div
+                    className={`border-t divide-y ${
+                      isDark
+                        ? 'border-[#C8A24A]/20 divide-[#C8A24A]/18'
+                        : 'border-[#C8A24A]/25 divide-[#C8A24A]/20'
+                    }`}
+                  >
+                    {isChallengeMode && selectedChallenge ? (
+                      /* Challenge Mode Details (NO counter style or bead colors here) */
+                      <div className="p-3.5 space-y-3 text-xs">
+                        {(() => {
+                          const endDateIso = getChallengeEndDateIso(selectedChallenge);
+                          const daysLeft = getChallengeRemainingDays(selectedChallenge);
+                          const remainingCount = getChallengeRemainingCount(selectedChallenge);
+                          const dailyPace = getChallengeDailyPace(selectedChallenge);
+                          const todayCount = getChallengeTodayCount(selectedChallenge);
+                          const todayRemaining = getChallengeTodayRemaining(selectedChallenge);
+                          return (
+                            <>
+                              <div className="grid grid-cols-2 gap-2 tabular-nums">
+                                <div
+                                  className={`rounded-xl border p-2.5 space-y-0.5 ${
+                                    isDark
+                                      ? 'bg-[#071F18] border-[#C8A24A]/25'
+                                      : 'bg-white/80 border-[#C8A24A]/30'
+                                  }`}
+                                >
+                                  <span className="text-[10.5px] opacity-75 inline-flex items-center gap-1">
+                                    <Calendar className="w-3 h-3 text-[#C8A24A]" />
+                                    {isAr ? 'البداية والنهاية' : 'Start & End'}
+                                  </span>
+                                  <div className="font-bold text-[11.5px]">
+                                    {(isAr
+                                      ? selectedChallenge.startDateIso
+                                          .replace(/-/g, '/')
+                                          .replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+                                      : selectedChallenge.startDateIso.replace(/-/g, '/'))}{' '}
+                                    →{' '}
+                                    {isAr
+                                      ? endDateIso
+                                          .replace(/-/g, '/')
+                                          .replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+                                      : endDateIso.replace(/-/g, '/')}
+                                  </div>
+                                  <div className="text-[10.5px] opacity-75">
+                                    {isAr
+                                      ? `${formatCountDigits(daysLeft, true)} يوم متبقي · المتبقي ${formatCountDigits(remainingCount, true)}`
+                                      : `${daysLeft}d left · ${remainingCount.toLocaleString()} left`}
+                                  </div>
+                                </div>
+
+                                <div
+                                  className={`rounded-xl border p-2.5 space-y-0.5 ${
+                                    isDark
+                                      ? 'bg-[#071F18] border-[#C8A24A]/25'
+                                      : 'bg-white/80 border-[#C8A24A]/30'
+                                  }`}
+                                >
+                                  <span className="text-[10.5px] opacity-75">
+                                    {isAr ? 'المعدل اليومي واليوم' : 'Daily Pace & Today'}
+                                  </span>
+                                  <div className="font-bold text-[11.5px]">
+                                    {isAr
+                                      ? `${formatCountDigits(dailyPace, true)} / يوم`
+                                      : `${dailyPace.toLocaleString()}/day`}
+                                  </div>
+                                  <div className="text-[10.5px] opacity-75">
+                                    {isAr
+                                      ? `اليوم: ${formatCountDigits(todayCount, true)} · ${
+                                          todayRemaining === 0
+                                            ? 'أتممت هدف اليوم ✓'
+                                            : `باقي ${formatCountDigits(todayRemaining, true)}`
+                                        }`
+                                      : `Today: ${todayCount} · ${todayRemaining === 0 ? 'Done ✓' : `${todayRemaining} left`}`}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {selectedChallenge.category === 'salawat' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSalawatModalOpen(true)}
+                                    className={`flex-1 min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                      isDark
+                                        ? 'bg-[#113D2F] border-[#C8A24A]/45 text-[#F6DF9F]'
+                                        : 'bg-[#EFE4C7] border-[#C8A24A]/50 text-[#0F3D2E]'
+                                    }`}
+                                  >
+                                    <ListChecks className="w-3.5 h-3.5 text-[#C8A24A]" />
+                                    <span>{compactHeaderCopy.changeFormula}</span>
+                                  </button>
+                                )}
+
+                                {selectedChallenge.category === 'istighfar' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setIstighfarModalOpen(true)}
+                                    className={`flex-1 min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                      isDark
+                                        ? 'bg-[#113D2F] border-[#C8A24A]/45 text-[#F6DF9F]'
+                                        : 'bg-[#EFE4C7] border-[#C8A24A]/50 text-[#0F3D2E]'
+                                    }`}
+                                  >
+                                    <ListChecks className="w-3.5 h-3.5 text-[#C8A24A]" />
+                                    <span>{compactHeaderCopy.changeFormula}</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDhikrChallenges(
+                                      updateDhikrChallenge(selectedChallenge.id, {
+                                        active: !selectedChallenge.active,
+                                      })
+                                    );
+                                    scheduleUnifiedPrefsNativeSync(undefined, 600);
+                                  }}
+                                  className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                    isDark
+                                      ? 'bg-[#071F18] border-[#C8A24A]/35 text-[#E8CB7D]'
+                                      : 'bg-white border-[#C8A24A]/40 text-[#0F3D2E]'
+                                  }`}
+                                >
+                                  {selectedChallenge.active ? (
+                                    <>
+                                      <Pause className="w-3.5 h-3.5" />
+                                      <span>{isAr ? 'إيقاف مؤقت' : 'Pause'}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play className="w-3.5 h-3.5" />
+                                      <span>{isAr ? 'استئناف' : 'Resume'}</span>
+                                    </>
+                                  )}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))
+                                  }
+                                  className={`flex-1 min-h-[36px] px-3 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                    isDark
+                                      ? 'bg-[#164E3B] border-[#F0CF80]/55 text-[#FCF0C8]'
+                                      : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF3DD]'
+                                  }`}
+                                >
+                                  <Trophy className="w-3.5 h-3.5 text-[#DFBC66]" />
+                                  <span>{isAr ? 'كل التحديات' : 'All Challenges'}</span>
+                                </button>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      /* Wird Mode Details — Accordion Subsections (1 open at a time) */
+                      <>
+                        {/* 1. Counter Style + Bead Colors + Goal */}
+                        <div>
+                          <button
+                            type="button"
+                            aria-expanded={openDetailSub === 'style'}
+                            onClick={() =>
+                              setOpenDetailSub((prev) => (prev === 'style' ? null : 'style'))
+                            }
+                            className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer"
+                          >
+                            <span>{isAr ? 'شكل العدّاد وألوان الخرز والهدف' : 'Counter Style, Colors & Goal'}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                                openDetailSub === 'style' ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {openDetailSub === 'style' && (
+                            <div className="px-4 pb-3 pt-1 space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div
+                                  role="tablist"
+                                  aria-label={isAr ? 'شكل العدّاد' : 'Counter Style'}
+                                  className={`inline-flex items-center p-0.5 rounded-full border ${
+                                    isDark
+                                      ? 'bg-[#071F18] border-[#C8A24A]/40'
+                                      : 'bg-[#F0E8D4] border-[#C8A24A]/45'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tasbihVisualMode === 'heart'}
+                                    onClick={() => {
+                                      manualHeartOverrideRef.current = true;
+                                      setTasbihVisualMode('heart');
+                                    }}
+                                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                                      tasbihVisualMode === 'heart'
+                                        ? isDark
+                                          ? 'bg-[#164E3B] text-[#FCF0C8]'
+                                          : 'bg-[#0F3D2E] text-[#FAF3DD]'
+                                        : isDark
+                                          ? 'text-[#D8CFAF]'
+                                          : 'text-[#244A3C]'
+                                    }`}
+                                  >
+                                    <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{compactHeaderCopy.heartMode}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tasbihVisualMode === 'beads'}
+                                    onClick={() => {
+                                      manualHeartOverrideRef.current = false;
+                                      setTasbihVisualMode('beads');
+                                    }}
+                                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                                      tasbihVisualMode === 'beads'
+                                        ? isDark
+                                          ? 'bg-[#164E3B] text-[#FCF0C8]'
+                                          : 'bg-[#0F3D2E] text-[#FAF3DD]'
+                                        : isDark
+                                          ? 'text-[#D8CFAF]'
+                                          : 'text-[#244A3C]'
+                                    }`}
+                                  >
+                                    <SmallBeadsIcon className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{isAr ? 'السبحة' : 'Beads'}</span>
+                                  </button>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCustomGoalInput(String(activeTarget));
+                                    setCustomGoalModalOpen(true);
+                                  }}
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                    isDark
+                                      ? 'bg-[#0C3026] border-[#C8A24A]/40 text-[#F0D693]'
+                                      : 'bg-white border-[#C8A24A]/45 text-[#0F3D2E]'
+                                  }`}
+                                >
+                                  <Target className="w-3.5 h-3.5 text-[#C8A24A]" />
+                                  <span>
+                                    {ui.goalBtn} ({formatCountDigits(activeTarget, isAr)})
+                                  </span>
+                                </button>
+                              </div>
+
+                              {/* 6 Bead Color Swatches */}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[11px] font-bold opacity-80">
+                                  {isAr ? 'ألوان الخرز:' : 'Bead colors:'}
+                                </span>
+                                {BEAD_THEMES.map((themeItem) => {
+                                  const selected = beadThemeId === themeItem.id;
+                                  return (
+                                    <button
+                                      key={themeItem.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setBeadThemeId(themeItem.id);
+                                        if (tasbihVisualMode !== 'beads') {
+                                          manualHeartOverrideRef.current = false;
+                                          setTasbihVisualMode('beads');
+                                        }
+                                      }}
+                                      title={isAr ? themeItem.labelAr : themeItem.labelEn}
+                                      aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
+                                      aria-pressed={selected}
+                                      className={`w-6 h-6 rounded-full transition-transform cursor-pointer border ${
+                                        selected
+                                          ? 'scale-110 ring-2 ring-[#C8A24A] border-white shadow-sm'
+                                          : 'opacity-85 hover:opacity-100 border-white/40'
+                                      }`}
+                                      style={{
+                                        background: `radial-gradient(circle at 32% 28%, ${themeItem.darkStops[0]}, ${themeItem.swatch} 55%, ${themeItem.darkStops[3]})`,
+                                      }}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 2. Daily Achievement */}
+                        <div>
+                          <button
+                            type="button"
+                            aria-expanded={openDetailSub === 'achievement'}
+                            onClick={() =>
+                              setOpenDetailSub((prev) =>
+                                prev === 'achievement' ? null : 'achievement'
+                              )
+                            }
+                            className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer"
+                          >
+                            <span>{isAr ? 'إنجازي اليومي' : 'My Daily Achievement'}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                                openDetailSub === 'achievement' ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {openDetailSub === 'achievement' && (
+                            <div className="px-4 pb-3 pt-1 flex items-center justify-between gap-2">
+                              <span className="text-[11px] opacity-80 tabular-nums">
+                                {isAr
+                                  ? `إجمالي تسبيحات اليوم: ${formatCountDigits(state.todayTotal, true)}`
+                                  : `Today's total: ${state.todayTotal}`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setAchievementOpen(true)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                                  isDark
+                                    ? 'bg-[#DFBC66] text-[#082018]'
+                                    : 'bg-[#0F3D2E] text-[#FAF3DD]'
+                                }`}
+                              >
+                                {isAr ? 'عرض بطاقة الإنجاز' : 'Open Summary'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 3. Pre-Sleep Sanctuary */}
+                        <div>
+                          <button
+                            type="button"
+                            aria-expanded={openDetailSub === 'presleep'}
+                            onClick={() =>
+                              setOpenDetailSub((prev) => (prev === 'presleep' ? null : 'presleep'))
+                            }
+                            className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer"
+                          >
+                            <span>{isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                                openDetailSub === 'presleep' ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {openDetailSub === 'presleep' && (
+                            <div className="px-4 pb-3 pt-1 flex items-center justify-between gap-2">
+                              <span className="text-[11px] opacity-80">
+                                {isAr
+                                  ? 'أذكار النوم والسكينة الهادئة قبل الخلود للنوم'
+                                  : 'Calm bedtime remembrance & reflection'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setPreSleepOpen(true)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 ${
+                                  isDark
+                                    ? 'bg-[#DFBC66] text-[#082018]'
+                                    : 'bg-[#0F3D2E] text-[#FAF3DD]'
+                                }`}
+                              >
+                                {isAr ? 'فتح' : 'Open'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 4. Sound & Vibration */}
+                        <div>
+                          <button
+                            type="button"
+                            aria-expanded={openDetailSub === 'sound'}
+                            onClick={() =>
+                              setOpenDetailSub((prev) => (prev === 'sound' ? null : 'sound'))
+                            }
+                            className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer"
+                          >
+                            <span>{isAr ? 'الصوت والاهتزاز' : 'Sound & Vibration'}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                                openDetailSub === 'sound' ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {openDetailSub === 'sound' && (
+                            <div className="px-4 pb-3 pt-1 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold opacity-85">
+                                  {prefs.soundEnabled ? ui.soundOnLabel : ui.soundOffLabel}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={toggleSound}
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                                    prefs.soundEnabled
+                                      ? isDark
+                                        ? 'bg-[#134234] border-[#cfa958]/45 text-[#f2d68d]'
+                                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                                      : isDark
+                                        ? 'bg-[#09241c] border-white/15 text-[#9cb1a7]'
+                                        : 'bg-[#efe6d0] border-[#a88233]/25 text-[#67776e]'
+                                  }`}
+                                >
+                                  {prefs.soundEnabled ? (
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <VolumeX className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{prefs.soundEnabled ? (isAr ? 'مفعّل' : 'On') : isAr ? 'صامت' : 'Muted'}</span>
+                                </button>
+                              </div>
+
+                              <TasbihSensorySettingsContent
+                                settings={heartSensory}
+                                onChange={(next) => {
+                                  setHeartSensory(next);
+                                  if (
+                                    !next.silentMode &&
+                                    (next.beadSound || next.waterDropSound || next.heartbeatSound) &&
+                                    !prefs.soundEnabled
+                                  ) {
+                                    const updatedPrefs = { ...prefs, soundEnabled: true };
+                                    setPrefs(updatedPrefs);
+                                    saveWorshipPrefs(updatedPrefs);
+                                  }
+                                }}
+                                autoAdvance={state.autoAdvance}
+                                onToggleAutoAdvance={() =>
+                                  setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
+                                }
+                                onToggleVibrateExtra={syncVibratePref}
+                                isDark={isDark}
+                                isAr={isAr}
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 5. All Challenges Link */}
+                        <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold inline-flex items-center gap-1.5">
+                            <Trophy className="w-3.5 h-3.5 text-[#C8A24A]" />
+                            <span>{isAr ? 'تحدي المليون والتحديات' : 'Million & Dhikr Challenges'}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))
+                            }
+                            className={`px-3 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer ${
+                              isDark
+                                ? 'bg-[#113D2F] border-[#C8A24A]/45 text-[#F6DF9F]'
+                                : 'bg-[#EFE4C7] border-[#C8A24A]/50 text-[#0F3D2E]'
+                            }`}
+                          >
+                            {isAr ? 'كل التحديات' : 'All Challenges'}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </section>
         </div>
 
         {/* =================================================================
-            MILLION CHALLENGE (Directly visible in Main Column above Daily Wird)
+            5 PRAYER STATUS ROW (Slim & Clean at Bottom — No Challenge Card, No Color Legend)
            ================================================================= */}
-        <section className="space-y-3 pt-1">
-          <div
-            ref={challengesSectionRef}
-            id="tasbih-million-challenges"
-            className={`scroll-mt-4 rounded-2xl border p-3.5 sm:p-4 ${
-              isDark
-                ? 'bg-[#08241d]/85 border-[#cfa958]/28'
-                : 'bg-[#fcf8ee]/92 border-[#a88233]/28'
-            }`}
-          >
-            <DhikrChallengesCard
-              isAr={isAr}
-              isDark={isDark}
-              showRemainingSubtitle={false}
-              onStartCounting={(category) => {
-                const matched = dhikrChallenges.find((c) => c.category === category);
-                if (matched) {
-                  setActiveChallengeId(matched.id);
-                }
-                setTasbihMode('challenge');
-                middleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-          </div>
-
-          {/* 5 PRAYER STATUS CARDS + EXPLICIT COLOR LEGEND (Green / Yellow) */}
+        <section className="pt-1">
           <div className="grid grid-cols-5 gap-2 sm:gap-3">
             {PRAYER_ORDER.map((prayer) => {
               const info = prayerStats[prayer];
@@ -3266,7 +3654,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       handleSelectPrayer(prayer);
                     }
                   }}
-                  className={`relative rounded-2xl border p-2 sm:p-3 flex flex-col items-center justify-between gap-1.5 transition-all cursor-pointer select-none ${
+                  className={`relative rounded-2xl border p-2 sm:p-2.5 flex flex-col items-center justify-between gap-1 transition-all cursor-pointer select-none ${
                     isActive
                       ? isDark
                         ? 'bg-gradient-to-b from-[#2f5b3a]/90 via-[#1b4a36]/95 to-[#123629]/95 border-[#f2cf7e] shadow-[0_0_22px_rgba(242,207,126,0.28)]'
@@ -3276,7 +3664,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       : 'bg-[#fcf8ee]/92 border-[#a88233]/30 hover:bg-[#f2e8d2]'
                   }`}
                 >
-                  {/* Top-end Status Indicator Badge (Green = Prayed + Wird Complete, Yellow = Prayed Only) */}
                   <button
                     type="button"
                     onClick={(e) => handleTogglePrayed(prayer, e)}
@@ -3284,7 +3671,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     aria-label={`${ui.prayers[prayer]} — ${
                       info.prayed ? ui.prayedDoneBtn : ui.markPrayedBtn
                     }`}
-                    className={`absolute top-1.5 end-1.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
+                    className={`absolute top-1.5 end-1.5 w-5 h-5 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
                       info.status === 'green'
                         ? 'bg-emerald-500 border-emerald-300 text-white shadow-[0_0_10px_rgba(34,197,94,0.65)]'
                         : info.status === 'yellow'
@@ -3296,12 +3683,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         : 'bg-[#efe6d0] border-[#a88233]/40 text-[#8a6820]/60 hover:border-[#8a6820]'
                     }`}
                   >
-                    <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
+                    <Check className="w-3 h-3 stroke-[3]" />
                   </button>
 
                   <PrayerIcon
                     prayer={prayer}
-                    className={`w-6 h-6 sm:w-7 sm:h-7 mt-1 ${
+                    className={`w-5 h-5 sm:w-6 sm:h-6 mt-0.5 ${
                       isActive
                         ? 'text-[#f8dc91]'
                         : isDark
@@ -3311,7 +3698,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   />
 
                   <div
-                    className={`font-editorial text-xs sm:text-base font-bold text-center ${
+                    className={`font-editorial text-xs sm:text-sm font-bold text-center ${
                       isActive
                         ? 'text-[#fef3d1]'
                         : isDark
@@ -3322,10 +3709,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     {ui.prayers[prayer]}
                   </div>
 
-                  {/* Active badge or mini progress fraction */}
                   {isActive ? (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
                         isDark
                           ? 'bg-[#0b271e]/80 border-[#f0cf80]/60 text-[#f8e4ae]'
                           : 'bg-[#f8e4ae]/20 border-[#f8e4ae]/55 text-[#fef3d1]'
@@ -3356,30 +3742,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-
-          {/* Explicit Color Meaning Legend */}
-          <div
-            className={`rounded-xl border px-3.5 py-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] sm:text-xs font-medium ${
-              isDark
-                ? 'bg-[#08241d]/80 border-[#cfa958]/22 text-[#d9cfb5]'
-                : 'bg-[#fcf8ee]/85 border-[#a88233]/25 text-[#304a3e]'
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-400/35 shrink-0"
-              />
-              <span>{ui.legendGreen}</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-300/35 shrink-0"
-              />
-              <span>{ui.legendYellow}</span>
-            </span>
           </div>
         </section>
       </div>

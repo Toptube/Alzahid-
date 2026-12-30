@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Loader2, Share2 } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Share2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getHadithOfTheDay } from '../../data/hadithCuratedData';
 import { formatDigits } from '../../lib/arabicDigits';
@@ -74,6 +74,7 @@ export const DailyWirdStrip: React.FC = () => {
   const { lang, navigate } = useApp();
   const isAr = lang === 'ar';
 
+  const [isOpen, setIsOpen] = useState(false);
   const [doneMap, setDoneMap] = useState<Record<string, boolean>>(() => loadTodayWird());
   const [sharingCard, setSharingCard] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -147,26 +148,59 @@ export const DailyWirdStrip: React.FC = () => {
 
   return (
     <section
-      aria-label={isAr ? 'متابع وردك اليومي السريع' : 'Daily Worship Checklist'}
-      className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3.5 shadow-xs"
+      aria-label={isAr ? 'وردك اليومي' : 'Your Daily Wird'}
+      className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden shadow-xs"
     >
-      {/* Top Row: Title + Progress + Quick 1-Tap Daily Card Share */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
-            <Check className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] leading-tight">
-                {isAr ? 'متابع وردك اليومي' : 'Your Daily Wird Tracker'}
-              </h2>
-              <span className="text-xs font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                {isAr
-                  ? `${formatDigits(completedCount, true)} / ${formatDigits(totalCount, true)} (${formatDigits(pct, true)}٪)`
-                  : `${completedCount} / ${totalCount} (${pct}%)`}
-              </span>
-            </div>
+      {/* Collapsed Single-Line Trigger: Title + 3/8 + Slim Progress Bar + Chevron */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-expanded={isOpen}
+        className="w-full px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--bg-canvas)]/55 transition-colors cursor-pointer"
+      >
+        <span className="w-7 h-7 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
+          <Check className="w-3.5 h-3.5" />
+        </span>
+
+        <h2 className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)] whitespace-nowrap shrink-0">
+          {isAr ? 'وردك اليومي' : 'Daily Wird'}
+        </h2>
+
+        <span className="text-xs font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums whitespace-nowrap shrink-0">
+          {isAr
+            ? `${formatDigits(completedCount, true)} / ${formatDigits(totalCount, true)}`
+            : `${completedCount} / ${totalCount}`}
+        </span>
+
+        {/* Slim Progress Bar */}
+        <div className="flex-1 min-w-[44px] h-1.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-[var(--zahed-petrol)] transition-all duration-300"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        <ChevronDown
+          className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {/* Expandable 6-Card Worship Grid + 1-Tap Daily Card Share */}
+      {isOpen && (
+        <div className="px-4 pb-4 pt-3 border-t border-[var(--border-hairline)] space-y-3">
+          <WorshipCardsGrid
+            isAr={isAr}
+            wirdItems={WIRD_ITEMS}
+            doneMap={doneMap}
+            completedCount={completedCount}
+            totalCount={totalCount}
+            toggleItem={toggleItem}
+            navigate={navigate}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-[11px] text-[var(--text-muted)]">
               {completedCount === totalCount
                 ? isAr
@@ -176,44 +210,25 @@ export const DailyWirdStrip: React.FC = () => {
                   ? 'علّم على ما أنجزته اليوم بضغطة واحدة (يتجدد تلقائياً كل يوم).'
                   : 'Tap each item as you complete it today (auto-resets daily).'}
             </p>
+
+            <button
+              type="button"
+              disabled={sharingCard}
+              onClick={handleShareTodayCard}
+              className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors disabled:opacity-60"
+            >
+              {sharingCard ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-secondary)]" />
+              ) : (
+                <Share2 className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+              )}
+              <span>
+                {shareNote || (isAr ? 'مشاركة بطاقة اليوم كصورة' : 'Share Daily Card')}
+              </span>
+            </button>
           </div>
         </div>
-
-        <button
-          type="button"
-          disabled={sharingCard}
-          onClick={handleShareTodayCard}
-          className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors disabled:opacity-60"
-        >
-          {sharingCard ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-secondary)]" />
-          ) : (
-            <Share2 className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
-          )}
-          <span>
-            {shareNote || (isAr ? 'مشاركة بطاقة اليوم كصورة' : 'Share Daily Card')}
-          </span>
-        </button>
-      </div>
-
-      {/* Slim Emerald-Gold Progress Bar */}
-      <div className="w-full h-1.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
-        <div
-          className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-[var(--zahed-petrol)] transition-all duration-300"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-
-      {/* Compact Square Worship Cards Grid with Quick Sheets */}
-      <WorshipCardsGrid
-        isAr={isAr}
-        wirdItems={WIRD_ITEMS}
-        doneMap={doneMap}
-        completedCount={completedCount}
-        totalCount={totalCount}
-        toggleItem={toggleItem}
-        navigate={navigate}
-      />
+      )}
     </section>
   );
 };

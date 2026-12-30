@@ -1,16 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowLeft,
-  ArrowRight,
   Moon,
-  Pause,
-  Play,
+  Plus,
   Trophy,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { formatCountDigits } from '../../data/dailyTasbihWirdData';
 import {
   DHIKR_CHALLENGES_UPDATED_EVENT,
   loadDhikrChallenges,
@@ -19,7 +15,11 @@ import {
 } from '../../lib/dhikrChallengeEngine';
 import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import { ChallengeBadgeRow } from './DhikrChallengesCard';
+import {
+  ChallengeDetailSheet,
+  CompactChallengeRow,
+  CreateChallengeForm,
+} from './DhikrChallengesCard';
 
 export const OPEN_DHIKR_CHALLENGE_EVENT = 'zahed:open-dhikr-challenge';
 
@@ -39,18 +39,29 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
   const isAr = lang === 'ar';
   const isDark = theme === 'dark';
   const prefersReducedMotion = useReducedMotion();
-  const DirArrow = isAr ? ArrowLeft : ArrowRight;
 
   const [challenges, setChallenges] = useState<DhikrChallenge[]>(() => loadDhikrChallenges());
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   useBodyScrollLock(open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSelectedChallengeId(null);
+      setCreateOpen(false);
+      return;
+    }
     const sync = () => setChallenges(loadDhikrChallenges());
     sync();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (selectedChallengeId) {
+          setSelectedChallengeId(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, sync);
     window.addEventListener('zahed:unified-prefs-hydrated', sync);
@@ -62,7 +73,7 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
       window.removeEventListener('storage', sync);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, selectedChallengeId]);
 
   const orderedChallenges = useMemo(() => {
     const salawat = challenges.find((c) => c.id === 'million-salawat');
@@ -73,6 +84,9 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
     );
     return [...flagships, ...others];
   }, [challenges]);
+
+  const selectedChallenge =
+    orderedChallenges.find((c) => c.id === selectedChallengeId) || null;
 
   const handleStartCounting = (ch: DhikrChallenge) => {
     if (!ch.active) {
@@ -85,6 +99,7 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
     };
     win.__zahedPendingTasbihMode = 'challenge';
     win.__zahedPendingTasbihChallengeId = ch.id;
+    setSelectedChallengeId(null);
     onClose();
     navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
     window.setTimeout(() => {
@@ -94,11 +109,6 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
         })
       );
     }, 60);
-  };
-
-  const handleTogglePause = (ch: DhikrChallenge) => {
-    setChallenges(updateDhikrChallenge(ch.id, { active: !ch.active }));
-    scheduleUnifiedPrefsNativeSync(undefined, 600);
   };
 
   const backdropTransition = prefersReducedMotion ? { duration: 0.01 } : { duration: 0.2 };
@@ -129,7 +139,7 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.97 }}
             transition={panelTransition}
             onClick={(e) => e.stopPropagation()}
-            className={`relative w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-3xl border-0 sm:border overflow-hidden flex flex-col shadow-2xl ${
+            className={`relative w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-3xl border-0 sm:border overflow-hidden flex flex-col shadow-2xl ${
               isDark
                 ? 'bg-gradient-to-b from-[#0A2B22] via-[#072019] to-[#051712] sm:border-[#C8A24A]/55 text-[#FAF4E4]'
                 : 'bg-gradient-to-b from-[#FCF9F0] via-[#F7F1E1] to-[#F2E9D3] sm:border-[#C8A24A]/55 text-[#0F3D2E]'
@@ -137,49 +147,42 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
           >
             {/* Header */}
             <header
-              className={`shrink-0 px-4 sm:px-6 py-4 border-b flex items-center justify-between gap-3 ${
+              className={`shrink-0 px-4 sm:px-5 py-3.5 border-b flex items-center justify-between gap-3 ${
                 isDark
                   ? 'bg-[#08241C]/95 border-[#C8A24A]/28'
                   : 'bg-[#0F3D2E] text-[#FAF4E4] border-[#C8A24A]/45'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-2xl bg-[#C8A24A]/20 border border-[#E5C16A]/50 text-[#F4D688] inline-flex items-center justify-center shrink-0">
-                  <Trophy className="w-5 h-5" />
+                <span className="w-8 h-8 rounded-xl bg-[#C8A24A]/20 border border-[#E5C16A]/50 text-[#F4D688] inline-flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4" />
                 </span>
-                <div className="min-w-0">
-                  <h2 className="font-editorial text-lg sm:text-xl font-extrabold text-[#FCF3D8] leading-tight">
-                    {isAr ? 'تحدي المليون' : 'Million Dhikr Challenge'}
-                  </h2>
-                  <p className="text-[11px] sm:text-xs font-medium text-[#DFC484]">
-                    {isAr
-                      ? 'مسارك المستمر في الصلاة على النبي ﷺ والاستغفار'
-                      : 'Your continuous Salawat ﷺ and Istighfar journey'}
-                  </p>
-                </div>
+                <h2 className="font-editorial text-lg font-extrabold text-[#FCF3D8] leading-tight truncate">
+                  {isAr ? 'تحدي المليون' : 'Million Dhikr Challenge'}
+                </h2>
               </div>
 
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={isAr ? 'إغلاق تحدي المليون' : 'Close Million Dhikr Challenge'}
-                className="w-9 h-9 rounded-xl border border-[#C8A24A]/45 bg-black/20 hover:bg-black/35 text-[#FAF4E4] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-xl border border-[#C8A24A]/45 bg-black/20 hover:bg-black/35 text-[#FAF4E4] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </header>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
-              {/* Badge Ladder Explanation */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3">
+              {/* Single Slim Explanation Line */}
               <div
-                className={`rounded-2xl border px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-[13px] font-bold leading-relaxed ${
+                className={`rounded-xl border px-3 py-2 flex items-center gap-2 text-[11.5px] font-bold leading-snug ${
                   isDark
-                    ? 'bg-[#0C3328]/85 border-[#C8A24A]/35 text-[#EED9A4]'
-                    : 'bg-[#FAF4E2] border-[#C8A24A]/45 text-[#174A38]'
+                    ? 'bg-[#0C3328]/85 border-[#C8A24A]/30 text-[#EED9A4]'
+                    : 'bg-[#FAF4E2] border-[#C8A24A]/40 text-[#174A38]'
                 }`}
               >
-                <Moon className="w-4 h-4 text-[#C8A24A] shrink-0 mt-0.5" />
+                <Moon className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
                 <p>
                   {isAr
                     ? 'كل ١٠٠٠ ذكر = نجمة، ٥ نجوم = قمر، ٥ أقمار = تاج، ٤ تيجان = شمس.'
@@ -187,141 +190,57 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
                 </p>
               </div>
 
-              {/* Challenge Cards */}
-              <div className="space-y-3.5">
-                {orderedChallenges.map((ch) => {
-                  const pct = Math.min(
-                    100,
-                    ch.target > 0 ? Math.round((ch.count / ch.target) * 1000) / 10 : 0
-                  );
-                  const isPaused = !ch.active;
+              {/* Compact Single-Row Challenge Items */}
+              <div className="space-y-2">
+                {orderedChallenges.map((ch) => (
+                  <CompactChallengeRow
+                    key={ch.id}
+                    challenge={ch}
+                    isAr={isAr}
+                    isDark={isDark}
+                    onClick={() => setSelectedChallengeId(ch.id)}
+                  />
+                ))}
+              </div>
 
-                  return (
-                    <article
-                      key={ch.id}
-                      className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors ${
-                        isDark
-                          ? isPaused
-                            ? 'bg-[#081F19]/75 border-[#C8A24A]/22 opacity-85'
-                            : 'bg-gradient-to-b from-[#0E382C]/92 to-[#09271E]/95 border-[#C8A24A]/45 shadow-[0_8px_24px_rgba(0,0,0,0.28)]'
-                          : isPaused
-                            ? 'bg-[#F5EEDD]/75 border-[#C8A24A]/28 opacity-85'
-                            : 'bg-[#FFFCF4] border-[#C8A24A]/48 shadow-[0_6px_18px_rgba(15,61,46,0.08)]'
-                      }`}
-                    >
-                      {/* Card Title + Status */}
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3
-                            className={`font-editorial text-base sm:text-lg font-extrabold leading-snug ${
-                              isDark ? 'text-[#FCF2D4]' : 'text-[#0F3D2E]'
-                            }`}
-                          >
-                            {isAr ? ch.titleAr : ch.titleEn}
-                          </h3>
-                        </div>
-
-                        {isPaused && (
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                              isDark
-                                ? 'bg-amber-950/60 border-amber-400/40 text-amber-200'
-                                : 'bg-amber-100 border-amber-400/50 text-amber-900'
-                            }`}
-                          >
-                            {isAr ? 'متوقف مؤقتاً' : 'Paused'}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Star / Moon / Crown / Sun Badge Row */}
-                      <ChallengeBadgeRow
-                        challengeId={ch.id}
-                        count={ch.count}
-                        isAr={isAr}
-                        isDark={isDark}
-                      />
-
-                      {/* Numeric Count & Target */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-baseline justify-between gap-2 text-xs sm:text-sm font-extrabold tabular-nums">
-                          <span className={isDark ? 'text-[#F8E2A2]' : 'text-[#0F3D2E]'}>
-                            {formatCountDigits(ch.count, isAr)}{' '}
-                            <span
-                              className={`font-bold text-xs ${
-                                isDark ? 'text-[#C8B994]' : 'text-[#506B5E]'
-                              }`}
-                            >
-                              / {formatCountDigits(ch.target, isAr)}
-                            </span>
-                          </span>
-                          <span className={isDark ? 'text-[#E7C877]' : 'text-[#845F17]'}>
-                            {isAr ? `${formatCountDigits(Math.round(pct), true)}٪` : `${Math.round(pct)}%`}
-                          </span>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div
-                          className={`w-full h-2.5 rounded-full overflow-hidden border ${
-                            isDark
-                              ? 'bg-[#061A14] border-[#C8A24A]/35'
-                              : 'bg-[#E9DFC6] border-[#C8A24A]/40'
-                          }`}
-                        >
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              isDark
-                                ? 'bg-gradient-to-r from-[#B88930] via-[#DFB960] to-[#F9E3A0]'
-                                : 'bg-gradient-to-r from-[#144E3A] via-[#226E52] to-[#C8A24A]'
-                            }`}
-                            style={{ width: `${Math.max(ch.count > 0 ? 2 : 0, Math.min(100, pct))}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => handleStartCounting(ch)}
-                          className={`flex-1 min-w-[140px] min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.98] ${
-                            isDark
-                              ? 'bg-gradient-to-b from-[#E5C169] to-[#BE9135] text-[#08221A] shadow-md hover:brightness-105'
-                              : 'bg-[#0F3D2E] text-[#FAF3DD] hover:bg-[#15523D] shadow-sm'
-                          }`}
-                        >
-                          <span>{isAr ? 'ابدأ العد' : 'Start Counting'}</span>
-                          <DirArrow className="w-4 h-4 shrink-0" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePause(ch)}
-                          className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                            isDark
-                              ? 'bg-[#09261E] border-[#C8A24A]/40 text-[#EED9A4] hover:border-[#F0CF80]'
-                              : 'bg-[#F5ECD7] border-[#C8A24A]/45 text-[#144333] hover:bg-[#ECE0C4]'
-                          }`}
-                        >
-                          {isPaused ? (
-                            <>
-                              <Play className="w-3.5 h-3.5 shrink-0" />
-                              <span>{isAr ? 'استئناف' : 'Resume'}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Pause className="w-3.5 h-3.5 shrink-0" />
-                              <span>{isAr ? 'إيقاف مؤقت' : 'Pause'}</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
+              {/* Add New Challenge at Bottom */}
+              <div className="pt-1">
+                {createOpen ? (
+                  <CreateChallengeForm
+                    isAr={isAr}
+                    onCreated={(next) => {
+                      setChallenges(next);
+                      setCreateOpen(false);
+                    }}
+                    onCancel={() => setCreateOpen(false)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-dashed text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      isDark
+                        ? 'border-[#C8A24A]/50 bg-[#0B2E24]/70 text-[#F4D688] hover:border-[#F0CF80]'
+                        : 'border-[#C8A24A]/65 bg-[#FAF4E2]/80 text-[#0F3D2E] hover:border-[#C8A24A]'
+                    }`}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{isAr ? 'تحدي ذكر جديد' : 'New Dhikr Challenge'}</span>
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>
+
+          {/* Detail Sheet when a Challenge Row is tapped */}
+          <ChallengeDetailSheet
+            challenge={selectedChallenge}
+            isAr={isAr}
+            isDark={isDark}
+            onClose={() => setSelectedChallengeId(null)}
+            onChallengesUpdated={setChallenges}
+            onStartCounting={handleStartCounting}
+          />
         </motion.div>
       )}
     </AnimatePresence>
