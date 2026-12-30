@@ -285,13 +285,12 @@ export const QuranVerseTafsirButton: React.FC<QuranVerseTafsirButtonProps> = ({
           onClick={() => setOpen(false)}
         >
           <div
-            ref={modalScrollRef}
             dir={isAr ? 'rtl' : 'ltr'}
-            className="w-full max-w-xl max-h-[85vh] overflow-y-auto zahed-scroll-contain rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl p-5 sm:p-6 space-y-4"
+            className="w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
+            <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 sm:px-6 pt-5 pb-3 bg-[var(--bg-surface)]">
               <div className="space-y-0.5">
                 <div className="text-[11px] font-bold text-[var(--accent-secondary)] tabular-nums">
                   {refLabel}
@@ -309,6 +308,9 @@ export const QuranVerseTafsirButton: React.FC<QuranVerseTafsirButtonProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Scrollable Body */}
+            <div ref={modalScrollRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-5 sm:p-6 space-y-4">
 
             {/* Original Arabic Quranic Verse + Sheikh Jibril Audio */}
             {arabicText && (
@@ -388,6 +390,7 @@ export const QuranVerseTafsirButton: React.FC<QuranVerseTafsirButtonProps> = ({
                 </div>
               )
             )}
+            </div>
           </div>
         </div>
       )}

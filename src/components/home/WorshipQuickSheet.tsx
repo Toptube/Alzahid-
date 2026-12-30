@@ -17,6 +17,9 @@ export interface WorshipQuickSheetProps {
   ctaLabelAr: string;
   ctaLabelEn: string;
   onCta: () => void;
+  secondaryCtaLabelAr?: string;
+  secondaryCtaLabelEn?: string;
+  onSecondaryCta?: () => void;
   children?: React.ReactNode;
 }
 
@@ -32,6 +35,9 @@ export const WorshipQuickSheet: React.FC<WorshipQuickSheetProps> = ({
   ctaLabelAr,
   ctaLabelEn,
   onCta,
+  secondaryCtaLabelAr,
+  secondaryCtaLabelEn,
+  onSecondaryCta,
   children,
 }) => {
   const { lang, theme } = useApp();
@@ -68,6 +74,7 @@ export const WorshipQuickSheet: React.FC<WorshipQuickSheetProps> = ({
   const title = isAr ? titleAr : titleEn;
   const explain = isAr ? explainAr : explainEn;
   const ctaLabel = isAr ? ctaLabelAr : ctaLabelEn;
+  const secondaryCtaLabel = isAr ? secondaryCtaLabelAr : secondaryCtaLabelEn;
   const trimmedStatus = statusLine?.trim() || '';
 
   return (
@@ -167,18 +174,33 @@ export const WorshipQuickSheet: React.FC<WorshipQuickSheetProps> = ({
                   : 'bg-[#F4ECDA]/95 border-[#C8A24A]/35'
               }`}
             >
-              <button
-                type="button"
-                onClick={onCta}
-                className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.98] ${
-                  isDark
-                    ? 'bg-gradient-to-b from-[#E5C169] to-[#BE9135] text-[#08221A] shadow-md hover:brightness-105'
-                    : 'bg-[#0F3D2E] text-[#FAF3DD] hover:bg-[#15523D] shadow-sm'
-                }`}
-              >
-                <span>{ctaLabel}</span>
-                <DirArrow className="w-4 h-4 shrink-0" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onCta}
+                  className={`flex-1 min-w-[140px] min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.98] ${
+                    isDark
+                      ? 'bg-gradient-to-b from-[#E5C169] to-[#BE9135] text-[#08221A] shadow-md hover:brightness-105'
+                      : 'bg-[#0F3D2E] text-[#FAF3DD] hover:bg-[#15523D] shadow-sm'
+                  }`}
+                >
+                  <span>{ctaLabel}</span>
+                  <DirArrow className="w-4 h-4 shrink-0" />
+                </button>
+                {secondaryCtaLabel && onSecondaryCta && (
+                  <button
+                    type="button"
+                    onClick={onSecondaryCta}
+                    className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      isDark
+                        ? 'bg-[#0E362A] border-[#C8A24A]/55 text-[#F6DF9F] hover:bg-[#144738]'
+                        : 'bg-[#FFFDF6] border-[#C8A24A]/65 text-[#0F3D2E] hover:bg-[#EFE4C7]'
+                    }`}
+                  >
+                    <span>{secondaryCtaLabel}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </motion.div>
         </motion.div>

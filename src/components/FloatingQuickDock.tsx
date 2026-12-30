@@ -3012,9 +3012,9 @@ export const FloatingQuickDock: React.FC = () => {
             <div
               role="region"
               aria-label={isAr ? 'قائمة جوهرة الزاهد السريعة' : 'Al-Zahid Quick Menu'}
-              className="pointer-events-auto w-full max-w-[292px] rounded-2xl border border-[#d4af37]/75 bg-[linear-gradient(160deg,#0f3b32_0%,#092622_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-1.5"
+              className="pointer-events-auto w-full max-w-[292px] max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden rounded-2xl border border-[#d4af37]/75 bg-[linear-gradient(160deg,#0f3b32_0%,#092622_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)]"
             >
-              <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-white/10">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 border-b border-white/10">
                 <span className="text-xs font-extrabold text-[#f2d68a]">
                   {isAr ? 'جوهرة الزاهد — اختصارات سريعة' : 'Al-Zahid Quick Shortcuts'}
                 </span>
@@ -3027,6 +3027,8 @@ export const FloatingQuickDock: React.FC = () => {
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              <div className="flex-1 overflow-y-auto zahed-scroll-contain p-3 pt-2 space-y-1.5">
 
               {[
                 {
@@ -3075,6 +3077,12 @@ export const FloatingQuickDock: React.FC = () => {
                   action: () => openDailyFaithModal(),
                 },
                 {
+                  icon: <Trophy className="w-4 h-4 text-[#f2d68a]" />,
+                  labelAr: 'تحدي المليون',
+                  labelEn: 'Million Dhikr Challenge',
+                  action: () => window.dispatchEvent(new Event('zahed:open-dhikr-challenge')),
+                },
+                {
                   icon: <Settings className="w-4 h-4 text-sky-300" />,
                   labelAr: 'إعدادات الأذان وأذونات الجوهرة',
                   labelEn: 'Adhan & Jewel Settings',
@@ -3108,6 +3116,7 @@ export const FloatingQuickDock: React.FC = () => {
                 <EyeOff className="w-4 h-4 shrink-0" />
                 <span>{isAr ? 'إخفاء الجوهرة مؤقتاً' : 'Temporarily Hide Jewel'}</span>
               </button>
+              </div>
             </div>
           )}
 

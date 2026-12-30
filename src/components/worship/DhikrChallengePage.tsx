@@ -3,10 +3,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  Moon,
   Pause,
   Play,
-  Sparkles,
-  Star,
   Trophy,
   X,
 } from 'lucide-react';
@@ -14,7 +13,6 @@ import { useApp } from '../../context/AppContext';
 import { formatCountDigits } from '../../data/dailyTasbihWirdData';
 import {
   DHIKR_CHALLENGES_UPDATED_EVENT,
-  getChallengeBadges,
   loadDhikrChallenges,
   updateDhikrChallenge,
   type DhikrChallenge,
@@ -181,7 +179,7 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
                     : 'bg-[#FAF4E2] border-[#C8A24A]/45 text-[#174A38]'
                 }`}
               >
-                <Sparkles className="w-4 h-4 text-[#C8A24A] shrink-0 mt-0.5" />
+                <Moon className="w-4 h-4 text-[#C8A24A] shrink-0 mt-0.5" />
                 <p>
                   {isAr
                     ? 'كل ١٠٠٠ ذكر = نجمة، ٥ نجوم = قمر، ٥ أقمار = تاج، ٤ تيجان = شمس.'
@@ -196,9 +194,6 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
                     100,
                     ch.target > 0 ? Math.round((ch.count / ch.target) * 1000) / 10 : 0
                   );
-                  const badges = getChallengeBadges(ch.count);
-                  const starBadge = badges[0];
-                  const remainingToNextStar = Math.max(1, 1000 - (starBadge?.remainder ?? 0));
                   const isPaused = !ch.active;
 
                   return (
@@ -216,7 +211,7 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
                     >
                       {/* Card Title + Status */}
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-0.5">
+                        <div className="min-w-0">
                           <h3
                             className={`font-editorial text-base sm:text-lg font-extrabold leading-snug ${
                               isDark ? 'text-[#FCF2D4]' : 'text-[#0F3D2E]'
@@ -224,18 +219,6 @@ export const DhikrChallengePage: React.FC<DhikrChallengePageProps> = ({ open, on
                           >
                             {isAr ? ch.titleAr : ch.titleEn}
                           </h3>
-                          <p
-                            className={`text-xs font-bold tabular-nums inline-flex items-center gap-1.5 ${
-                              isDark ? 'text-[#DFC27A]' : 'text-[#7A5714]'
-                            }`}
-                          >
-                            <Star className="w-3.5 h-3.5 fill-current text-[#D4A645] shrink-0" />
-                            <span>
-                              {isAr
-                                ? `باقي ${formatCountDigits(remainingToNextStar, true)} للنجمة الجديدة`
-                                : `${remainingToNextStar.toLocaleString()} left for next star`}
-                            </span>
-                          </p>
                         </div>
 
                         {isPaused && (

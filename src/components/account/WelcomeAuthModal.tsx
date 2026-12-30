@@ -471,11 +471,10 @@ export const WelcomeAuthModal: React.FC = () => {
           className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm animate-fadeIn"
         >
           <div
-            ref={modalScrollRef}
-            className="w-full max-w-md max-h-[92vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            className="w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
             {/* Compact Warm Header */}
-            <div className="px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-start justify-between gap-3">
+            <div className="shrink-0 px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-start justify-between gap-3">
               <div>
                 <h2
                   id="welcome-auth-title"
@@ -499,7 +498,7 @@ export const WelcomeAuthModal: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4">
+            <div ref={modalScrollRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-4 sm:p-5 space-y-4">
               {/* One-Tap Biometric Quick Sign-In (when enabled on this device) */}
               {bioProfile?.enabled && bioSupported && (
                 <button

@@ -282,12 +282,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             onClick={() => setShowModal(false)}
           >
             <div
-              ref={modalScrollRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[92vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] p-5 shadow-2xl space-y-4"
+              className="w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
             >
               {/* Header */}
-              <div className="flex items-center justify-between gap-2">
+              <div className="shrink-0 px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
                     <Download className="w-5 h-5" />
@@ -313,6 +312,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 </button>
               </div>
 
+              {/* Scrollable Body */}
+              <div ref={modalScrollRef} className="flex-1 overflow-y-auto zahed-scroll-contain p-5 space-y-4">
               {/* 4 Platform Tabs */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                 {tabs.map((tab) => {
@@ -661,13 +662,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="w-full min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                {pwaCopy.gotIt}
-              </button>
+              </div>
+
+              {/* Sticky Footer */}
+              <div className="shrink-0 px-5 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="w-full min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {pwaCopy.gotIt}
+                </button>
+              </div>
             </div>
           </div>,
           document.body

@@ -1143,7 +1143,16 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                     <button
                       type="button"
-                      onClick={() => setLocationDrawerOpen((v) => !v)}
+                      onClick={() =>
+                        setLocationDrawerOpen((v) => {
+                          const next = !v;
+                          if (next) {
+                            setAlertsDrawerOpen(false);
+                            setAndroidControlsOpen(false);
+                          }
+                          return next;
+                        })
+                      }
                       aria-expanded={locationDrawerOpen}
                       title={isAr ? 'المدينة وطريقة الحساب' : 'Manual City & Method'}
                       className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
@@ -1270,7 +1279,16 @@ export const WorshipOnboardingModal: React.FC = () => {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setAlertsDrawerOpen((v) => !v)}
+                      onClick={() =>
+                        setAlertsDrawerOpen((v) => {
+                          const next = !v;
+                          if (next) {
+                            setLocationDrawerOpen(false);
+                            setAndroidControlsOpen(false);
+                          }
+                          return next;
+                        })
+                      }
                       aria-expanded={alertsDrawerOpen}
                       title={isAr ? 'تصدير التقويم ٣٠ يوماً' : '30-Day Calendar Export'}
                       className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
@@ -1511,7 +1529,16 @@ export const WorshipOnboardingModal: React.FC = () => {
                     {hasAndroidOverlayExtras && (
                       <button
                         type="button"
-                        onClick={() => setAndroidControlsOpen((v) => !v)}
+                        onClick={() =>
+                          setAndroidControlsOpen((v) => {
+                            const next = !v;
+                            if (next) {
+                              setLocationDrawerOpen(false);
+                              setAlertsDrawerOpen(false);
+                            }
+                            return next;
+                          })
+                        }
                         aria-expanded={androidControlsOpen}
                         title={
                           isAr

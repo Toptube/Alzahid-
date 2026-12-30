@@ -97,30 +97,31 @@ const HEARTBEAT_VOICE_OPTIONS: Array<{ id: HeartbeatVoice; labelAr: string; labe
   { id: 'gentle', labelAr: 'نبض خفيف متزن', labelEn: 'Soft Balanced Beat' },
 ];
 
-/**
- * Unified Tasbih & Heart Purification Sensory Settings Modal.
- * Opened from the compact gear icon next to the "تطهير القلب" mode toggle.
- */
-export const TasbihSensorySettingsModal: React.FC<{
-  open: boolean;
-  onClose: () => void;
+export interface TasbihSensorySettingsContentProps {
   settings: HeartSensorySettings;
   onChange: (next: HeartSensorySettings) => void;
   autoAdvance: boolean;
   onToggleAutoAdvance: () => void;
   isDark: boolean;
   isAr: boolean;
-}> = ({
-  open,
-  onClose,
+  /** Optional external vibration toggle callback so WorshipPrefs stays in sync */
+  onToggleVibrateExtra?: (nextEnabled: boolean) => void;
+}
+
+/**
+ * Reusable Tasbih & Heart Purification Sensory Settings content.
+ * All voice accordions start closed and open one at a time.
+ */
+export const TasbihSensorySettingsContent: React.FC<TasbihSensorySettingsContentProps> = ({
   settings,
   onChange,
   autoAdvance,
   onToggleAutoAdvance,
   isDark,
   isAr,
+  onToggleVibrateExtra,
 }) => {
-  const [expandedGroup, setExpandedGroup] = useState<'bead' | 'water' | 'heart' | null>('water');
+  const [expandedGroup, setExpandedGroup] = useState<'bead' | 'water' | 'heart' | null>(null);
 
   const update = (patch: Partial<HeartSensorySettings>) => {
     onChange({ ...settings, ...patch });
@@ -290,58 +291,8 @@ export const TasbihSensorySettingsModal: React.FC<{
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 28, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 22, scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            dir={isAr ? 'rtl' : 'ltr'}
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md max-h-[84vh] flex flex-col rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
-              isDark
-                ? 'bg-[#09271F] border-[#C8A24A]/50 text-[#FAF2DC]'
-                : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
-            }`}
-          >
-            <div
-              className={`px-4 py-3.5 border-b flex items-center justify-between gap-3 shrink-0 ${
-                isDark
-                  ? 'bg-[#0E372B] border-[#C8A24A]/25'
-                  : 'bg-[#EFE8D5] border-[#C8A24A]/28'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-[#C8A24A]" />
-                <h3 className="font-editorial text-sm sm:text-base font-bold">
-                  {isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={isAr ? 'إغلاق' : 'Close'}
-                className={`zahed-motion-surface p-1.5 rounded-xl transition-colors cursor-pointer ${
-                  isDark
-                    ? 'text-[#E3C67D] hover:bg-white/10'
-                    : 'text-[#0F3D2E] hover:bg-[#0F3D2E]/10'
-                }`}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3.5 space-y-2.5 overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 gap-2">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-2 gap-2">
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.97 }}
@@ -378,6 +329,7 @@ export const TasbihSensorySettingsModal: React.FC<{
                   onClick={() => {
                     const nextVib = !settings.gentleVibrate;
                     update({ gentleVibrate: nextVib });
+                    onToggleVibrateExtra?.(nextVib);
                     if (nextVib) {
                       triggerGentleVibration(true, 22);
                     }
@@ -502,7 +454,72 @@ export const TasbihSensorySettingsModal: React.FC<{
                     {autoAdvance && <Check className="w-3 h-3 stroke-[3.2]" />}
                   </span>
                 </button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Standalone Tasbih & Heart Purification Sensory Settings Modal wrapper.
+ */
+export const TasbihSensorySettingsModal: React.FC<
+  TasbihSensorySettingsContentProps & {
+    open: boolean;
+    onClose: () => void;
+  }
+> = ({ open, onClose, isDark, isAr, ...contentProps }) => {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 22, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            dir={isAr ? 'rtl' : 'ltr'}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md max-h-[84vh] flex flex-col rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
+              isDark
+                ? 'bg-[#09271F] border-[#C8A24A]/50 text-[#FAF2DC]'
+                : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
+            }`}
+          >
+            <div
+              className={`px-4 py-3.5 border-b flex items-center justify-between gap-3 shrink-0 ${
+                isDark
+                  ? 'bg-[#0E372B] border-[#C8A24A]/25'
+                  : 'bg-[#EFE8D5] border-[#C8A24A]/28'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#C8A24A]" />
+                <h3 className="font-editorial text-sm sm:text-base font-bold">
+                  {isAr ? 'الأصوات والسبحة' : 'Tasbih & Audio Settings'}
+                </h3>
               </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className={`zahed-motion-surface p-1.5 rounded-xl transition-colors cursor-pointer ${
+                  isDark
+                    ? 'text-[#E3C67D] hover:bg-white/10'
+                    : 'text-[#0F3D2E] hover:bg-[#0F3D2E]/10'
+                }`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3.5 flex-1 overflow-y-auto zahed-scroll-contain custom-scrollbar">
+              <TasbihSensorySettingsContent isDark={isDark} isAr={isAr} {...contentProps} />
             </div>
           </motion.div>
         </motion.div>
@@ -657,6 +674,7 @@ interface HeartPurificationStageProps {
   dhikrId: string;
   dhikrCloudLabel: string;
   isIstighfar: boolean;
+  isChallengeMode?: boolean;
   currentCount: number;
   targetCount: number;
   remaining: number;
@@ -698,6 +716,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
   dhikrId,
   dhikrCloudLabel,
   isIstighfar,
+  isChallengeMode = false,
   currentCount,
   targetCount,
   remaining,
@@ -1038,7 +1057,11 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           duration: 1.05,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className={`relative w-[326px] sm:w-[376px] h-[140px] sm:h-[160px] flex items-center justify-center pointer-events-none ${
+        className={`relative flex items-center justify-center pointer-events-none ${
+          isChallengeMode
+            ? 'w-[356px] sm:w-[440px] max-w-[96vw] h-[164px] sm:h-[196px]'
+            : 'w-[326px] sm:w-[376px] h-[140px] sm:h-[160px]'
+        } ${
           isVeiling ? 'z-[46]' : 'z-20'
         }`}
       >
@@ -1092,12 +1115,12 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
             >
               <img
                 src={
-                  displayedIsIstighfar
+                  displayedIsIstighfar && !isChallengeMode
                     ? HEART_PURIFICATION_ASSETS.cloud
                     : HEART_PURIFICATION_ASSETS.cloudBlank
                 }
                 alt={
-                  displayedIsIstighfar
+                  displayedIsIstighfar && !isChallengeMode
                     ? isAr
                       ? 'غيمة الرحمة — اللهم تب علينا لنتوب'
                       : 'Cloud of Mercy'
@@ -1110,8 +1133,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 style={{ filter: washStyles.cloudFilter }}
               />
 
-              {/* Engraved Dynamic Dhikr Calligraphy inside the Blank Cloud (full text, zero truncation) */}
-              {!displayedIsIstighfar && displayedCloudLabel && (
+              {/* Engraved Dynamic Dhikr Calligraphy inside the Blank Cloud */}
+              {(!displayedIsIstighfar || isChallengeMode) && displayedCloudLabel && (
                 <motion.div
                   key={`cloud-dhikr-${cloudLabelSeq}-${displayedCloudLabel}`}
                   initial={{ opacity: 0, scale: 0.92 }}
@@ -1119,7 +1142,9 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                   transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
                   dir="rtl"
                   className={`absolute inset-0 flex items-center justify-center ${
-                    displayedCloudLabel.length > 52
+                    isChallengeMode
+                      ? 'px-[14%] pt-[10%] pb-[10%]'
+                      : displayedCloudLabel.length > 52
                       ? 'px-[13%] pt-[12%] pb-[13%]'
                       : displayedCloudLabel.length > 28
                       ? 'px-[15%] pt-[11%] pb-[12%]'
@@ -1127,18 +1152,22 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                   }`}
                 >
                   <span
-                    className={`font-arabic font-bold text-center select-none whitespace-normal break-words max-w-full ${
-                      displayedCloudLabel.length <= 13
-                        ? 'text-[21px] sm:text-[24px] leading-[1.35]'
+                    className={`font-arabic font-bold text-center select-none max-w-full ${
+                      isChallengeMode
+                        ? displayedCloudLabel.length <= 24
+                          ? 'whitespace-nowrap truncate text-[18px] sm:text-[22px] leading-snug'
+                          : 'whitespace-nowrap truncate text-[14.5px] sm:text-[18px] leading-snug'
+                        : displayedCloudLabel.length <= 13
+                        ? 'whitespace-normal break-words text-[21px] sm:text-[24px] leading-[1.35]'
                         : displayedCloudLabel.length <= 22
-                        ? 'text-[17px] sm:text-[19.5px] leading-[1.35]'
+                        ? 'whitespace-normal break-words text-[17px] sm:text-[19.5px] leading-[1.35]'
                         : displayedCloudLabel.length <= 36
-                        ? 'text-[14px] sm:text-[16px] leading-[1.35]'
+                        ? 'whitespace-normal break-words text-[14px] sm:text-[16px] leading-[1.35]'
                         : displayedCloudLabel.length <= 56
-                        ? 'text-[12px] sm:text-[13.5px] leading-[1.38]'
+                        ? 'whitespace-normal break-words text-[12px] sm:text-[13.5px] leading-[1.38]'
                         : displayedCloudLabel.length <= 84
-                        ? 'text-[10.5px] sm:text-[12px] leading-[1.38]'
-                        : 'text-[9.5px] sm:text-[11px] leading-[1.35]'
+                        ? 'whitespace-normal break-words text-[10.5px] sm:text-[12px] leading-[1.38]'
+                        : 'whitespace-normal break-words text-[9.5px] sm:text-[11px] leading-[1.35]'
                     }`}
                     style={{
                       color: displayedProgress >= 2 / 3 ? '#7B540B' : '#124635',
@@ -1616,6 +1645,10 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
         >
           {isComplete
             ? completedWord
+            : isChallengeMode
+            ? isAr
+              ? `باقي ${formatCountDigits(remaining, true)} للنجمة`
+              : `${remaining.toLocaleString()} left to star`
             : countDirection === 'down'
             ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(currentCount, isAr)}`
             : `${remainingWord} ${formatCountDigits(remaining, isAr)}`}

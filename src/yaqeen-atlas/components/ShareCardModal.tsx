@@ -1,6 +1,8 @@
 import { Check, Copy, Download, Share2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { UITranslations } from '../types/encyclopedia';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 export interface ShareCardModalProps {
   isOpen: boolean;
@@ -63,6 +65,9 @@ export function ShareCardModal({
 }: ShareCardModalProps) {
   const [copiedText, setCopiedText] = useState(false);
   const [downloadedPng, setDownloadedPng] = useState(false);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(isOpen);
+  useContainedScroll(bodyScrollRef, isOpen);
 
   const resolvedDir: 'rtl' | 'ltr' =
     explicitDir ??
@@ -248,10 +253,10 @@ export function ShareCardModal({
     >
       <div
         dir={resolvedDir}
-        className="w-full max-w-2xl rounded-lg border border-[#E3DDD1] dark:border-[#1E343D] bg-[#F8F6F1] dark:bg-[#081216] text-[#0F1F24] dark:text-[#F2EDE2] shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-lg border border-[#E3DDD1] dark:border-[#1E343D] bg-[#F8F6F1] dark:bg-[#081216] text-[#0F1F24] dark:text-[#F2EDE2] shadow-2xl overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-5 py-4 border-b border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Share2 className="h-4 w-4 text-[#9A6616] dark:text-[#E5B254] shrink-0" />
             <div className="min-w-0">
@@ -274,7 +279,10 @@ export function ShareCardModal({
         </div>
 
         {/* Live Card Preview */}
-        <div className="p-5 sm:p-6 max-h-[70vh] overflow-y-auto space-y-4">
+        <div
+          ref={bodyScrollRef}
+          className="flex-1 overflow-y-auto zahed-scroll-contain p-5 sm:p-6 space-y-4"
+        >
           <div className="rounded-lg border-2 border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] p-5 sm:p-6 space-y-4">
             <div className="border-b border-[#E3DDD1] dark:border-[#1E343D] pb-3 space-y-1.5">
               <p className="text-xs font-bold text-[#9A6616] dark:text-[#E5B254]">
@@ -317,7 +325,7 @@ export function ShareCardModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-4 border-t border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="shrink-0 px-5 py-4 border-t border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onClose}

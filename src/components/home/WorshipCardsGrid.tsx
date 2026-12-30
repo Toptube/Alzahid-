@@ -286,6 +286,12 @@ export const WorshipCardsGrid: React.FC<WorshipCardsGridProps> = ({
           closeSheet();
           navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
         }}
+        secondaryCtaLabelAr="تحدي المليون"
+        secondaryCtaLabelEn="Million Challenge"
+        onSecondaryCta={() => {
+          closeSheet();
+          window.dispatchEvent(new Event('zahed:open-dhikr-challenge'));
+        }}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {wirdItems.map((item) => {

@@ -7,11 +7,11 @@ import {
   Edit3,
   ListChecks,
   Moon,
+  MoonStar,
   Pause,
   Play,
   Plus,
   RotateCcw,
-  Sparkles,
   Star,
   Sun,
   Trash2,
@@ -79,6 +79,8 @@ export interface ChallengeBadgeRowProps {
   isAr: boolean;
   isDark?: boolean;
   compact?: boolean;
+  /** Set to false on Tasbih screen where the counter itself already shows remaining-to-star */
+  showRemainingSubtitle?: boolean;
 }
 
 export const ChallengeBadgeRow: React.FC<ChallengeBadgeRowProps> = ({
@@ -86,6 +88,7 @@ export const ChallengeBadgeRow: React.FC<ChallengeBadgeRowProps> = ({
   count,
   isAr,
   compact = false,
+  showRemainingSubtitle = true,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const safeCount = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));
@@ -296,23 +299,23 @@ export const ChallengeBadgeRow: React.FC<ChallengeBadgeRowProps> = ({
         </div>
       </div>
 
-      {/* Subtitle: current level + remaining to next star (zero ellipsis) */}
-      <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] leading-snug break-words tabular-nums">
-        {currentLevel.tier === 'sun' ? (
-          <Sun className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
-        ) : currentLevel.tier === 'crown' ? (
-          <Crown className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
-        ) : currentLevel.tier === 'moon' ? (
-          <Moon className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
-        ) : (
-          <Star className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
-        )}
-        <span>
-          {isAr
-            ? `${currentLevel.ar} · باقي ${formatDigits(remainingToNextStar.toLocaleString('en-US'), true)} للنجمة الجديدة`
-            : `${currentLevel.en} · ${remainingToNextStar.toLocaleString('en-US')} left for the next star`}
-        </span>
-      </div>
+      {/* Subtitle: current level + remaining to next star (single clean line when enabled) */}
+      {showRemainingSubtitle && (
+        <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] leading-snug break-words tabular-nums">
+          {currentLevel.tier === 'sun' ? (
+            <Sun className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+          ) : currentLevel.tier === 'crown' ? (
+            <Crown className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+          ) : (
+            <Moon className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {isAr
+              ? `${currentLevel.ar} · باقي ${formatDigits(remainingToNextStar.toLocaleString('en-US'), true)} للنجمة الجديدة`
+              : `${currentLevel.en} · ${remainingToNextStar.toLocaleString('en-US')} left for the next star`}
+          </span>
+        </div>
+      )}
     </div>
   );
 };
@@ -322,6 +325,7 @@ interface DhikrChallengesCardProps {
   isDark?: boolean;
   onStartCounting?: (category: DhikrChallenge['category']) => void;
   compact?: boolean;
+  showRemainingSubtitle?: boolean;
 }
 
 export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
@@ -329,6 +333,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
   isDark: isDarkProp,
   onStartCounting,
   compact = false,
+  showRemainingSubtitle = true,
 }) => {
   const [challenges, setChallenges] = useState<DhikrChallenge[]>(() => loadDhikrChallenges());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -613,7 +618,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
+                    <MoonStar className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
                     <h4 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] leading-snug break-words min-w-0">
                       {isAr ? ch.titleAr : ch.titleEn}
                     </h4>
@@ -684,6 +689,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                 isAr={isAr}
                 isDark={isDark}
                 compact={compact}
+                showRemainingSubtitle={showRemainingSubtitle}
               />
 
               {/* Progress bar */}

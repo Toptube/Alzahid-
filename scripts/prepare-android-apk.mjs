@@ -5087,10 +5087,11 @@ public class ZahedBackgroundAudioService extends Service {
         addMenuItem(card, "مواقيت الصلاة والأذان", "/adhkar/prayer");
         addMenuItem(card, "إذاعة القرآن والتلاوة", "/audio");
         addMenuItem(card, "يومك الإيماني والورد اليومي", "/__daily-faith");
+        addMenuItem(card, "تحدي المليون", "/adhkar/tasbih#challenge");
         addMenuItem(card, "إعدادات الأذان وأذونات الجوهرة", "/__permissions");
 
         TextView hideBtn = new TextView(this);
-        hideBtn.setText("إخفاء الجوهرة مؤقتاً (تعود عند فتح التطبيق)");
+        hideBtn.setText("إخفاء الجوهرة مؤقتاً");
         hideBtn.setTextColor(Color.parseColor("#FCA5A5"));
         hideBtn.setTextSize(12f);
         hideBtn.setTypeface(null, Typeface.BOLD);

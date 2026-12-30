@@ -26,7 +26,7 @@ export const HadithInsightsPanel: React.FC = () => {
   const isAr = lang === 'ar';
 
   const dailyHadith = useMemo(() => getHadithOfTheDay(), []);
-  const [dailyDetailsOpen, setDailyDetailsOpen] = useState(true);
+  const [dailyDetailsOpen, setDailyDetailsOpen] = useState(false);
   const [selectedTopic, setSelectedTopic] = useState<HadithTopicId>('all');
   const [topicQuery, setTopicQuery] = useState('');
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);

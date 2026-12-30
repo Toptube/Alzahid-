@@ -50,6 +50,10 @@ import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
 import { FastingRamadanSanctuaryModal } from './FastingRamadanSanctuaryModal';
 import { getHijriFastingStatus } from '../../lib/ramadanFastingEngine';
 import { ZahedSwitch } from '../common/ZahedSwitch';
+import {
+  TasbihSensorySettingsContent,
+  type TasbihSensorySettingsContentProps,
+} from './HeartPurificationStage';
 
 const HOME_ARIA: Record<AppLocale, string> = {
   ar: 'الرئيسية',
@@ -613,7 +617,14 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
   );
 };
 
-type SettingsSectionId = 'adhan' | 'iqamah' | 'adhkar' | 'blessed';
+type SettingsSectionId =
+  | 'tasbih'
+  | 'adhan'
+  | 'iqamah'
+  | 'adhkar'
+  | 'blessed'
+  | 'achievement'
+  | 'presleep';
 
 const PRAYER_LABELS_SETTINGS: ReadonlyArray<{ key: PrayerAlertKey; ar: string; en: string }> = [
   { key: 'fajr', ar: 'الفجر', en: 'Fajr' },
@@ -623,24 +634,35 @@ const PRAYER_LABELS_SETTINGS: ReadonlyArray<{ key: PrayerAlertKey; ar: string; e
   { key: 'isha', ar: 'العشاء', en: 'Isha' },
 ];
 
-/**
- * Clean Collapsible Worship Settings Modal shared across all Worship Screens:
- * 1. الأذان وأذان الفجر «الصلاة خير من النوم»
- * 2. الإقامة ومواعيدها لكل صلاة
- * 3. الأذكار والشيخ والمواعيد التلقائية
- * (All permissions, GPS, Compass, City & Calculation Method live exclusively in the unified App Permissions Center)
- */
-export const WorshipCitySettingsModal: React.FC<{
+export interface WorshipCitySettingsModalProps {
   open: boolean;
   onClose: () => void;
-}> = ({ open, onClose }) => {
+  /** Optional Tasbih sensory & haptic controls shown in the «الأصوات والسبحة» accordion */
+  tasbihSensory?: Omit<TasbihSensorySettingsContentProps, 'isDark' | 'isAr'>;
+  /** Optional callback to open Daily Achievement from Settings */
+  onOpenAchievement?: () => void;
+  /** Optional callback to open Pre-Sleep Sanctuary from Settings */
+  onOpenPreSleep?: () => void;
+}
+
+/**
+ * Unified Collapsible Settings Modal shared across all Worship Screens.
+ * All accordion sections start closed and open one at a time.
+ */
+export const WorshipCitySettingsModal: React.FC<WorshipCitySettingsModalProps> = ({
+  open,
+  onClose,
+  tasbihSensory,
+  onOpenAchievement,
+  onOpenPreSleep,
+}) => {
   const { locale, theme, navigate } = useApp();
   const isAr = locale === 'ar';
   const isDark = theme === 'dark';
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
 
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
-  const [openSection, setOpenSection] = useState<SettingsSectionId | null>('adhan');
+  const [openSection, setOpenSection] = useState<SettingsSectionId | null>(null);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   useBodyScrollLock(open);
   useContainedScroll(bodyScrollRef, open);
@@ -651,6 +673,7 @@ export const WorshipCitySettingsModal: React.FC<{
 
   useEffect(() => {
     if (!open) return;
+    setOpenSection(null);
     setPrefs(loadWorshipPrefs());
     const unsubAudio = subscribeWorshipAudioState(setAudioState);
     return () => {
@@ -718,7 +741,7 @@ export const WorshipCitySettingsModal: React.FC<{
           <div className="flex items-center gap-2">
             <Settings className="w-4 h-4 text-[#d6ae55]" />
             <h2 className="font-editorial text-base sm:text-lg font-extrabold">
-              {isAr ? 'إعدادات العبادات والأذان والأذكار' : ui.settingsTitle}
+              {isAr ? 'الإعدادات' : 'Settings'}
             </h2>
           </div>
           <button
@@ -731,12 +754,42 @@ export const WorshipCitySettingsModal: React.FC<{
           </button>
         </div>
 
-        {/* Scrollable Accordion Dropdown Sections */}
+        {/* Scrollable Accordion Dropdown Sections — all start closed, one open at a time */}
         <div ref={bodyScrollRef} className="p-3 sm:p-4 space-y-2.5 overflow-y-auto zahed-scroll-contain flex-1">
+          {/* 0. TASBIH, SOUNDS & HAPTICS (unified from Tasbih card gear + Vibrate) */}
+          {tasbihSensory && (
+            <div className={accordionBoxClass}>
+              <button
+                type="button"
+                aria-expanded={openSection === 'tasbih'}
+                onClick={() => toggleSection('tasbih')}
+                className={accordionBtnClass(openSection === 'tasbih')}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 text-[#d6ae55]" />
+                  <span>{isAr ? 'الأصوات والسبحة والاهتزاز' : 'Tasbih, Sounds & Haptics'}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${openSection === 'tasbih' ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {openSection === 'tasbih' && (
+                <div className="p-3.5 border-t border-[#cfa958]/20">
+                  <TasbihSensorySettingsContent
+                    {...tasbihSensory}
+                    isDark={isDark}
+                    isAr={isAr}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 1. ADHAN & FAJR ADHAN («الصلاة خير من النوم») */}
           <div className={accordionBoxClass}>
             <button
               type="button"
+              aria-expanded={openSection === 'adhan'}
               onClick={() => toggleSection('adhan')}
               className={accordionBtnClass(openSection === 'adhan')}
             >
@@ -1342,6 +1395,94 @@ export const WorshipCitySettingsModal: React.FC<{
               </div>
             )}
           </div>
+
+          {/* 5. DAILY ACHIEVEMENT (relocated from Tasbih header into Settings) */}
+          {onOpenAchievement && (
+            <div className={accordionBoxClass}>
+              <button
+                type="button"
+                aria-expanded={openSection === 'achievement'}
+                onClick={() => toggleSection('achievement')}
+                className={accordionBtnClass(openSection === 'achievement')}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#d6ae55]" />
+                  <span>{isAr ? 'إنجازي اليومي' : 'Daily Achievement'}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${openSection === 'achievement' ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {openSection === 'achievement' && (
+                <div className="p-3.5 space-y-2.5 border-t border-[#cfa958]/20">
+                  <p className="text-xs opacity-85 leading-relaxed">
+                    {isAr
+                      ? 'استعرض ملخص عباداتك اليومية وصلواتك وأورادك وشارك بطاقة إنجازك.'
+                      : 'Review your daily worship progress, prayers, and dhikr summary.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      window.setTimeout(() => onOpenAchievement(), 50);
+                    }}
+                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-[#154838] border-[#cfa958]/50 text-[#f8e4a8] hover:bg-[#1b5a46]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5f48]'
+                    }`}
+                  >
+                    <Award className="w-4 h-4 text-[#e7c46b]" />
+                    <span>{isAr ? 'فتح إنجازي اليومي' : 'Open Daily Achievement'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 6. PRE-SLEEP SANCTUARY (relocated from Tasbih header into Settings) */}
+          {onOpenPreSleep && (
+            <div className={accordionBoxClass}>
+              <button
+                type="button"
+                aria-expanded={openSection === 'presleep'}
+                onClick={() => toggleSection('presleep')}
+                className={accordionBtnClass(openSection === 'presleep')}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <MoonStar className="w-4 h-4 text-[#d6ae55]" />
+                  <span>{isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${openSection === 'presleep' ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {openSection === 'presleep' && (
+                <div className="p-3.5 space-y-2.5 border-t border-[#cfa958]/20">
+                  <p className="text-xs opacity-85 leading-relaxed">
+                    {isAr
+                      ? 'أذكار النوم الهادئة وسورة الملك والتأمل الختامي ليومك.'
+                      : 'Calm bedtime adhkar, Surah Al-Mulk, and peaceful nightly reflection.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      window.setTimeout(() => onOpenPreSleep(), 50);
+                    }}
+                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-[#154838] border-[#cfa958]/50 text-[#f8e4a8] hover:bg-[#1b5a46]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5f48]'
+                    }`}
+                  >
+                    <MoonStar className="w-4 h-4 text-[#e7c46b]" />
+                    <span>{isAr ? 'فتح الخشوع قبل النوم' : 'Open Pre-Sleep Sanctuary'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Compact 1-Line Redirect to Unified App Permissions Center (Location, GPS, Compass, Calculation & Background) */}
           <button

@@ -8,23 +8,19 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Home,
   ListChecks,
   Moon,
-  MoonStar,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Settings,
-  Star,
   Sun,
   Sunrise,
   Sunset,
   Target,
   Trash2,
   Trophy,
-  Vibrate,
   Volume2,
   VolumeX,
   X,
@@ -86,7 +82,6 @@ import {
   HEART_TAP_TIMING,
   HeartPurificationStage,
   IstighfarFormulaModal,
-  TasbihSensorySettingsModal,
   TriColorHeartBadge,
   type HeartSensorySettings,
 } from './HeartPurificationStage';
@@ -296,7 +291,7 @@ const SECTION_ORDER: WirdSectionId[] = [
 ];
 
 export const DailyTasbihWorkspace: React.FC = () => {
-  const { locale, theme, navigate } = useApp();
+  const { locale, theme } = useApp();
   const isAr = locale === 'ar';
   const isDark = theme === 'dark';
   const ui = TASBIH_UI_STRINGS[locale] || TASBIH_UI_STRINGS.en;
@@ -304,10 +299,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const [state, setState] = useState<PersistedDailyWirdState>(loadInitialWirdState);
   const [prefs, setPrefs] = useState(loadWorshipPrefs);
 
-  // Collapsible UI panels (Side panel on mobile, Daily Totals dropdown, Post-Prayer Wird dropdown)
+  // Collapsible UI panels — all start closed and open one at a time
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [totalsOpen, setTotalsOpen] = useState(false);
-  const [wirdListOpen, setWirdListOpen] = useState(true);
+  const [wirdListOpen, setWirdListOpen] = useState(false);
 
   // Smooth Framer Motion imperative controls for Classic 33-Bead Misbaha (no abrupt CSS snaps)
   const [, setIsPressingTap] = useState(false);
@@ -453,7 +448,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const manualHeartOverrideRef = useRef<boolean>(Boolean(initialHeartLaunchRef.current));
   const [heartTapSeq, setHeartTapSeq] = useState(0);
   const [showHeartCompletionBanner, setShowHeartCompletionBanner] = useState(false);
-  const [sensoryModalOpen, setSensoryModalOpen] = useState(false);
 
   // Unified Tasbih & Heart Sensory Settings (persisted)
   const [heartSensory, setHeartSensory] = useState<HeartSensorySettings>(() => {
@@ -1543,11 +1537,14 @@ export const DailyTasbihWorkspace: React.FC = () => {
     saveWorshipPrefs(next);
   }, [prefs]);
 
-  const toggleVibrate = useCallback(() => {
-    const next = { ...prefs, vibrateEnabled: !prefs.vibrateEnabled };
-    setPrefs(next);
-    saveWorshipPrefs(next);
-  }, [prefs]);
+  const syncVibratePref = useCallback(
+    (enabled: boolean) => {
+      const next = { ...prefs, vibrateEnabled: enabled };
+      setPrefs(next);
+      saveWorshipPrefs(next);
+    },
+    [prefs]
+  );
 
   // Tactile press-and-release pointer bindings (ONLY on +, beads ring, and center dial)
   const tapZonePointerHandlers = {
@@ -1648,7 +1645,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
       >
         <button
           type="button"
-          onClick={() => setTotalsOpen((v) => !v)}
+          onClick={() =>
+            setTotalsOpen((v) => {
+              const next = !v;
+              if (next) setWirdListOpen(false);
+              return next;
+            })
+          }
           aria-expanded={totalsOpen}
           className={`w-full px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
             isDark
@@ -1761,7 +1764,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
       <div className="p-3 pb-2">
         <button
           type="button"
-          onClick={() => setWirdListOpen((v) => !v)}
+          onClick={() =>
+            setWirdListOpen((v) => {
+              const next = !v;
+              if (next) setTotalsOpen(false);
+              return next;
+            })
+          }
           aria-expanded={wirdListOpen}
           className={`w-full rounded-xl px-3.5 py-2.5 border flex items-center justify-between gap-2 font-bold text-sm transition-colors cursor-pointer ${
             isDark
@@ -1967,43 +1976,17 @@ export const DailyTasbihWorkspace: React.FC = () => {
     >
       <ArabesquePatternBg isDark={isDark} />
 
-      {/* Fixed Single-Row Top Header */}
+      {/* Fixed Single-Row Top Header — 4 clean icon buttons: Prev, Next, Sound, Settings */}
       <div className="relative z-10 shrink-0 w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1">
         <header className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-3">
-          {/* Start Side: Home + Daily Achievement + Prev */}
+          {/* Start Side: Prev + Next */}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'home' })}
-              aria-label={isAr ? 'الرئيسية' : 'Home'}
-              title={isAr ? 'الرئيسية' : 'Home'}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#0F3D2E] border-[#C8A24A]/55 text-[#F6E6B8] hover:brightness-110'
-              }`}
-            >
-              <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setAchievementOpen(true)}
-              aria-label={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
-              title={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#f2d382] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#C8A24A]/45 text-[#9a7220] hover:bg-[#efe4ca]'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
             <button
               type="button"
               onClick={() => handleStepItem(-1)}
               title={ui.prevBtn}
               aria-label={ui.prevBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                 isDark
                   ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
                   : 'bg-[#faf4e4]/92 border-[#C8A24A]/40 text-[#0F3D2E] hover:bg-[#efe4ca]'
@@ -2011,6 +1994,21 @@ export const DailyTasbihWorkspace: React.FC = () => {
             >
               {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{ui.prevBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleStepItem(1)}
+              title={ui.nextBtn}
+              aria-label={ui.nextBtn}
+              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                isDark
+                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
+                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
+              }`}
+            >
+              <span className="hidden sm:inline">{ui.nextBtn}</span>
+              {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           </div>
 
@@ -2022,22 +2020,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
             />
           </div>
 
-          {/* End Side: Pre-Sleep + Sound/Vibrate + Next */}
+          {/* End Side: Sound + Unified Settings */}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPreSleepOpen(true)}
-              title={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
-              aria-label={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
-              }`}
-            >
-              <MoonStar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-
             <button
               type="button"
               onClick={toggleSound}
@@ -2062,39 +2046,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
             <button
               type="button"
-              onClick={toggleVibrate}
-              title={ui.vibrateLabel}
-              aria-label={ui.vibrateLabel}
-              className={`hidden sm:flex w-8 h-8 sm:w-9 sm:h-9 rounded-xl border items-center justify-center transition-colors cursor-pointer ${
-                prefs.vibrateEnabled
-                  ? isDark
-                    ? 'bg-[#134234]/85 border-[#cfa958]/45 text-[#f2d68d]'
-                    : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                  : isDark
-                  ? 'bg-[#09241c]/80 border-white/10 text-[#9cb1a7]'
-                  : 'bg-[#efe6d0] border-[#a88233]/25 text-[#67776e]'
-              }`}
-            >
-              <Vibrate className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStepItem(1)}
-              title={ui.nextBtn}
-              aria-label={ui.nextBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-                isDark
-                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
-              }`}
-            >
-              <span className="hidden sm:inline">{ui.nextBtn}</span>
-              {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={isAr ? 'الإعدادات' : 'Settings'}
               title={isAr ? 'الإعدادات' : 'Settings'}
@@ -2108,21 +2059,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
         </header>
-        {/* Direct Header Shortcut to Million Challenge Page (Mobile & Desktop) */}
-        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
-            className={`min-h-[30px] px-3 py-1 rounded-full border text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-[#0c3026]/90 border-[#cfa958]/55 text-[#f4da93] hover:bg-[#134234]'
-                : 'bg-[#faf4e4] border-[#C8A24A]/65 text-[#0F3D2E] hover:bg-[#efe4ca]'
-            }`}
-          >
-            <Star className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" fill="currentColor" />
-            <span>{isAr ? 'تحدي المليون' : 'Million Challenge'}</span>
-          </button>
-        </div>
         <WorshipBottomNavBar activeTab="tasbih" variant="desktopTop" />
       </div>
 
@@ -2200,7 +2136,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       : 'text-[#284E3F] hover:text-[#0F3D2E]'
                 }`}
               >
-                <Star className="w-3.5 h-3.5 fill-current shrink-0" />
                 <span>{isAr ? 'تحدي' : 'Challenge'}</span>
               </button>
             </div>
@@ -2283,7 +2218,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Badges Row + Next Star Remaining + Formula Picker */}
+                  {/* Badges Row + Formula Picker (remaining-to-star shown once inside counter) */}
                   <div className="flex flex-col items-center gap-2 pt-0.5">
                     <ChallengeBadgeRow
                       challengeId={selectedChallenge.id}
@@ -2291,22 +2226,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       isAr={isAr}
                       isDark={isDark}
                       compact
+                      showRemainingSubtitle={false}
                     />
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums border ${
-                          isDark
-                            ? 'bg-[#08211A]/85 border-[#C8A24A]/35 text-[#F2D58B]'
-                            : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#6B5017]'
-                        }`}
-                      >
-                        <Star className="w-3 h-3 fill-current text-[#D4A645]" />
-                        <span>
-                          {isAr
-                            ? `باقي ${formatCountDigits(challengeRemainingToStar, true)} للنجمة الجديدة`
-                            : `${challengeRemainingToStar.toLocaleString()} left for next star`}
-                        </span>
-                      </span>
 
                       {selectedChallenge.category === 'salawat' && (
                         <button
@@ -2412,51 +2334,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     )}
                   </button>
 
-                  {/* Sub-row: Daily Wird Count + Formula Picker (on Istighfar) + Mobile Prayer Wird button */}
-                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhraseDropdownOpen((v) => !v);
-                        setMobilePanelOpen(false);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
-                        isDark
-                          ? 'bg-[#08211A]/85 text-[#DFC278] border border-[#C8A24A]/30 hover:border-[#DFC278]'
-                          : 'bg-[#F0E8D4] text-[#6B5422] border border-[#C8A24A]/35 hover:bg-[#E7DCBF]'
-                      }`}
-                    >
-                      <span>
-                        {compactHeaderCopy.dailyWirdBadge} • {formatCountDigits(activeCount, isAr)}/
-                        {formatCountDigits(activeTarget, isAr)}
-                      </span>
-                      {phraseDropdownOpen ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-
-                    {activeIsIstighfar && (
-                      <button
-                        type="button"
-                        onClick={() => setIstighfarModalOpen(true)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
-                          isDark
-                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
-                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
-                        }`}
-                      >
-                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                        <span>{compactHeaderCopy.changeFormula}</span>
-                      </button>
-                    )}
-
-                    {activeIsSalawat && (
+                  {/* Single clean row: ONE contextual pill at a time */}
+                  <div className="mt-1.5 flex items-center justify-center">
+                    {activeIsSalawat ? (
                       <button
                         type="button"
                         onClick={() => setSalawatModalOpen(true)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
+                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
                           isDark
                             ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
                             : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
@@ -2465,50 +2349,43 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         <ListChecks className="w-3 h-3 text-[#C8A24A]" />
                         <span>{isAr ? 'صيغ الصلاة ﷺ' : 'Salawat Formulas'}</span>
                       </button>
-                    )}
-
-                    {activeMatchingChallenge && (
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border tabular-nums ${
+                    ) : activeIsIstighfar ? (
+                      <button
+                        type="button"
+                        onClick={() => setIstighfarModalOpen(true)}
+                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
                           isDark
-                            ? 'bg-[#C8A24A]/18 border-[#C8A24A]/55 text-[#F6E2A8]'
-                            : 'bg-[#F3E9CE] border-[#C8A24A]/55 text-[#6F4B08]'
+                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
+                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
                         }`}
                       >
-                        <Award className="w-3 h-3 shrink-0" />
+                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                        <span>{compactHeaderCopy.changeFormula}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhraseDropdownOpen((v) => !v);
+                          setMobilePanelOpen(false);
+                        }}
+                        className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-[#08211A]/85 text-[#DFC278] border border-[#C8A24A]/30 hover:border-[#DFC278]'
+                            : 'bg-[#F0E8D4] text-[#6B5422] border border-[#C8A24A]/35 hover:bg-[#E7DCBF]'
+                        }`}
+                      >
                         <span>
-                          {isAr ? activeMatchingChallenge.titleAr : activeMatchingChallenge.titleEn}:{' '}
-                          {formatCountDigits(activeMatchingChallenge.count, isAr)} /{' '}
-                          {formatCountDigits(activeMatchingChallenge.target, isAr)}
+                          {compactHeaderCopy.dailyWirdBadge} • {formatCountDigits(activeCount, isAr)}/
+                          {formatCountDigits(activeTarget, isAr)}
                         </span>
-                      </span>
+                        {phraseDropdownOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
                     )}
-
-                    {/* Mobile Prayer Wird Drawer Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobilePanelOpen((v) => !v);
-                        setPhraseDropdownOpen(false);
-                      }}
-                      aria-expanded={mobilePanelOpen}
-                      className={`lg:hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                        mobilePanelOpen
-                          ? isDark
-                            ? 'bg-[#195340] border-[#f2d382] text-[#fef3d1]'
-                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF4E3]'
-                          : isDark
-                          ? 'bg-[#08211A]/85 border-[#C8A24A]/35 text-[#F0D693]'
-                          : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#0F3D2E]'
-                      }`}
-                    >
-                      <ListChecks className="w-3 h-3 text-[#C8A24A]" />
-                      <span>{compactHeaderCopy.shortWird}</span>
-                      <span className="tabular-nums opacity-85">
-                        {formatCountDigits(prayerStats[state.activePrayer].completedItems, isAr)}/
-                        {formatCountDigits(prayerStats[state.activePrayer].totalItems, isAr)}
-                      </span>
-                    </button>
                   </div>
                 </div>
               </div>
@@ -2527,16 +2404,33 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     <span className={`text-[11px] font-extrabold ${isDark ? 'text-[#e8c673]' : 'text-[#845f18]'}`}>
                       {compactHeaderCopy.pickDhikr} • {ui.prayers[state.activePrayer]}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setPhraseDropdownOpen(false)}
-                      className={`p-1 rounded-lg cursor-pointer ${
-                        isDark ? 'text-[#e8c673] hover:bg-white/10' : 'text-[#0F3D2E] hover:bg-black/5'
-                      }`}
-                      aria-label={isAr ? 'إغلاق' : 'Close'}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhraseDropdownOpen(false);
+                          setMobilePanelOpen(true);
+                        }}
+                        className={`lg:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                          isDark
+                            ? 'bg-[#0c3026] border-[#cfa958]/40 text-[#f0d693]'
+                            : 'bg-[#F0E8D4] border-[#C8A24A]/45 text-[#0F3D2E]'
+                        }`}
+                      >
+                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                        <span>{compactHeaderCopy.shortWird}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPhraseDropdownOpen(false)}
+                        className={`p-1 rounded-lg cursor-pointer ${
+                          isDark ? 'text-[#e8c673] hover:bg-white/10' : 'text-[#0F3D2E] hover:bg-black/5'
+                        }`}
+                        aria-label={isAr ? 'إغلاق' : 'Close'}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -2622,31 +2516,89 @@ export const DailyTasbihWorkspace: React.FC = () => {
             )}
 
             {/* ===============================================================
-                COMPACT CONTROLS (Zoom-safe wrapping on narrow mobile & 130%):
-                [6 Bead Color Swatches] + [«تطهير القلب» Pill] + [Gear Icon]
+                COUNTER VISUAL STYLE SWITCH: «شكل العدّاد: تطهير القلب | السبحة»
+                + Bead color swatches cleanly shown when Beads mode is active
                =============================================================== */}
-            <div className="w-full max-w-xl flex items-center justify-center px-0.5">
-              <div className="w-full flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5">
-                {/* 6 Circular Bead Color Swatches (tapping switches cleanly to Classic Beads in that color) */}
+            <div className="w-full max-w-xl flex flex-col items-center justify-center gap-1.5 px-0.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span
+                  className={`text-[11px] font-bold ${
+                    isDark ? 'text-[#C8B994]' : 'text-[#5A523B]'
+                  }`}
+                >
+                  {isAr ? 'شكل العدّاد:' : 'Counter style:'}
+                </span>
                 <div
-                  className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full border shrink-0 ${
+                  role="tablist"
+                  aria-label={isAr ? 'شكل العدّاد' : 'Counter Style'}
+                  className={`inline-flex items-center p-0.5 rounded-full border ${
+                    isDark
+                      ? 'bg-[#08221A]/90 border-[#C8A24A]/40'
+                      : 'bg-[#F5EEDB] border-[#C8A24A]/45 shadow-xs'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tasbihVisualMode === 'heart'}
+                    onClick={() => {
+                      manualHeartOverrideRef.current = true;
+                      setTasbihVisualMode('heart');
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                      tasbihVisualMode === 'heart'
+                        ? isDark
+                          ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] text-[#FCF0C8] shadow-sm'
+                          : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
+                        : isDark
+                        ? 'text-[#D8CFAF] hover:text-[#FFF3CF]'
+                        : 'text-[#244A3C] hover:text-[#0F3D2E]'
+                    }`}
+                  >
+                    <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
+                    <span>{compactHeaderCopy.heartMode}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tasbihVisualMode === 'beads'}
+                    onClick={() => {
+                      manualHeartOverrideRef.current = false;
+                      setTasbihVisualMode('beads');
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                      tasbihVisualMode === 'beads'
+                        ? isDark
+                          ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] text-[#FCF0C8] shadow-sm'
+                          : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
+                        : isDark
+                        ? 'text-[#D8CFAF] hover:text-[#FFF3CF]'
+                        : 'text-[#244A3C] hover:text-[#0F3D2E]'
+                    }`}
+                  >
+                    <SmallBeadsIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'السبحة' : 'Beads'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 6 Circular Bead Color Swatches (shown cleanly in Classic Beads style) */}
+              {tasbihVisualMode === 'beads' && (
+                <div
+                  className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-full border shrink-0 ${
                     isDark
                       ? 'bg-[#092820]/88 border-[#C8A24A]/32'
                       : 'bg-[#FAF6EB]/92 border-[#C8A24A]/38 shadow-[0_3px_10px_rgba(15,61,46,0.06)]'
                   }`}
                 >
                   {BEAD_THEMES.map((themeItem) => {
-                    const selected = tasbihVisualMode === 'beads' && beadThemeId === themeItem.id;
+                    const selected = beadThemeId === themeItem.id;
                     return (
                       <motion.button
                         key={themeItem.id}
                         type="button"
                         whileTap={{ scale: 0.9 }}
-                        onClick={() => {
-                          setBeadThemeId(themeItem.id);
-                          manualHeartOverrideRef.current = false;
-                          setTasbihVisualMode('beads');
-                        }}
+                        onClick={() => setBeadThemeId(themeItem.id)}
                         title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
                         aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
                         aria-pressed={selected}
@@ -2662,63 +2614,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     );
                   })}
                 </div>
-
-                {/* Compact "تطهير القلب" Toggle Pill */}
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    if (tasbihVisualMode === 'heart') {
-                      manualHeartOverrideRef.current = false;
-                      setTasbihVisualMode('beads');
-                    } else {
-                      manualHeartOverrideRef.current = true;
-                      setTasbihVisualMode('heart');
-                    }
-                  }}
-                  aria-pressed={tasbihVisualMode === 'heart'}
-                  className={`zahed-motion-surface inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    tasbihVisualMode === 'heart'
-                      ? isDark
-                        ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] border-[#D4AF37] text-[#FCF0C8] shadow-[0_0_18px_rgba(212,175,55,0.28)]'
-                        : 'bg-gradient-to-b from-[#FAF3DF] to-[#EFE2BC] border-[#C8A24A] text-[#0F3D2E] shadow-[0_4px_14px_rgba(200,162,74,0.28)] ring-1 ring-[#D4AF37]/40'
-                      : isDark
-                      ? 'bg-[#092820]/85 border-[#C8A24A]/35 text-[#D8CFAF] hover:border-[#D4AF37]/70'
-                      : 'bg-[#FAF6EB]/92 border-[#C8A24A]/38 text-[#244A3C] hover:border-[#C8A24A]'
-                  }`}
-                >
-                  <span
-                    className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center border shrink-0 ${
-                      isDark
-                        ? 'bg-[#082019] border-[#C8A24A]/50'
-                        : 'bg-white border-[#C8A24A]/55 shadow-xs'
-                    }`}
-                  >
-                    <TriColorHeartBadge className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  </span>
-                  <span>{compactHeaderCopy.heartMode}</span>
-                </motion.button>
-
-                {/* Unified Audio, Voices, Haptics & Countdown Settings Gear */}
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => setSensoryModalOpen(true)}
-                  aria-label={isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
-                  title={isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
-                  className={`zahed-motion-surface relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                    heartSensory.silentMode
-                      ? isDark
-                        ? 'bg-rose-950/60 border-rose-400/50 text-rose-200'
-                        : 'bg-rose-50 border-rose-400/55 text-rose-700'
-                      : isDark
-                      ? 'bg-[#092820]/90 border-[#C8A24A]/40 text-[#E7C97E] hover:border-[#F0CF80]'
-                      : 'bg-[#FAF6EB]/95 border-[#C8A24A]/45 text-[#0F3D2E] hover:bg-[#EFE5CC]'
-                  }`}
-                >
-                  <Settings className="w-4 h-4" />
-                </motion.button>
-              </div>
+              )}
             </div>
 
             {/* ===============================================================
@@ -2739,6 +2635,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     ? selectedChallenge.category === 'istighfar'
                     : activeIsIstighfar
                 }
+                isChallengeMode={isChallengeMode}
                 dhikrCloudLabel={
                   isChallengeMode && selectedChallenge
                     ? challengePhraseText
@@ -3338,6 +3235,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
             <DhikrChallengesCard
               isAr={isAr}
               isDark={isDark}
+              showRemainingSubtitle={false}
               onStartCounting={(category) => {
                 const matched = dhikrChallenges.find((c) => c.category === category);
                 if (matched) {
@@ -3795,29 +3693,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
           </form>
         </div>
       )}
-      <TasbihSensorySettingsModal
-        open={sensoryModalOpen}
-        onClose={() => setSensoryModalOpen(false)}
-        settings={heartSensory}
-        onChange={(next) => {
-          setHeartSensory(next);
-          if (
-            !next.silentMode &&
-            (next.beadSound || next.waterDropSound || next.heartbeatSound) &&
-            !prefs.soundEnabled
-          ) {
-            const updatedPrefs = { ...prefs, soundEnabled: true };
-            setPrefs(updatedPrefs);
-            saveWorshipPrefs(updatedPrefs);
-          }
-        }}
-        autoAdvance={state.autoAdvance}
-        onToggleAutoAdvance={() =>
-          setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
-        }
-        isDark={isDark}
-        isAr={isAr}
-      />
       <IstighfarFormulaModal
         open={istighfarModalOpen}
         selectedId={istighfarFormulaId}
@@ -3836,7 +3711,31 @@ export const DailyTasbihWorkspace: React.FC = () => {
         isDark={isDark}
         isAr={isAr}
       />
-      <WorshipCitySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <WorshipCitySettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        tasbihSensory={{
+          settings: heartSensory,
+          onChange: (next) => {
+            setHeartSensory(next);
+            if (
+              !next.silentMode &&
+              (next.beadSound || next.waterDropSound || next.heartbeatSound) &&
+              !prefs.soundEnabled
+            ) {
+              const updatedPrefs = { ...prefs, soundEnabled: true };
+              setPrefs(updatedPrefs);
+              saveWorshipPrefs(updatedPrefs);
+            }
+          },
+          autoAdvance: state.autoAdvance,
+          onToggleAutoAdvance: () =>
+            setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance })),
+          onToggleVibrateExtra: syncVibratePref,
+        }}
+        onOpenAchievement={() => setAchievementOpen(true)}
+        onOpenPreSleep={() => setPreSleepOpen(true)}
+      />
       <DailyAchievementModal
         open={achievementOpen}
         onClose={() => setAchievementOpen(false)}

@@ -350,12 +350,11 @@ export const DailyFaithModal: React.FC = () => {
       onClick={() => setOpen(false)}
     >
       <div
-        ref={cardScrollRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[88vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-[var(--zahed-petrol)] dark:bg-[#0c2824] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-5 py-3.5 bg-[var(--zahed-petrol)] dark:bg-[#0c2824] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-editorial text-lg sm:text-xl font-bold text-white leading-tight">
               {isAr ? 'يومك الإيماني' : 'Your Daily Faith'}
@@ -375,7 +374,10 @@ export const DailyFaithModal: React.FC = () => {
         </div>
 
         {/* Clean Hairline Rows */}
-        <div className="divide-y divide-[var(--border-hairline)]">
+        <div
+          ref={cardScrollRef}
+          className="flex-1 overflow-y-auto zahed-scroll-contain divide-y divide-[var(--border-hairline)]"
+        >
           {/* 1. Next Prayer */}
           <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
             <div className="space-y-1">
