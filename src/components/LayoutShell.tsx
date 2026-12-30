@@ -91,6 +91,7 @@ import {
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
 import { ZahedSwitch } from './common/ZahedSwitch';
+import { NativeHealthBar } from './common/NativeHealthBar';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useContainedScroll } from '../hooks/useContainedScroll';
 import { DEFAULT_ZOOM_STEP, formatZoomPercent } from '../lib/zoomPreference';
@@ -2922,6 +2923,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           />
         </Suspense>
       )}
+      <NativeHealthBar isAr={lang === 'ar'} />
     </div>
   );
 };

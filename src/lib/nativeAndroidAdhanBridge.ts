@@ -32,7 +32,7 @@ const FAJR_CHANNEL_ID = 'alzahid_adhan_fajr_v1';
 const IQAMAH_CHANNEL_ID = 'alzahid_iqamah_v1';
 const ADHKAR_CHANNEL_ID = 'alzahid_adhkar_v1';
 const NATIVE_ALERT_ID_BASE = 41000;
-const MAX_ANDROID_PENDING_ALARMS = 54; // Safe across Samsung / Xiaomi / Huawei / Pixel OEM limits
+const MAX_ANDROID_PENDING_ALARMS = 120; // 54 كانت تغطي ~4 أيام فقط فتنتهي الإشعارات وحدها
 
 export interface NativeAndroidStatus {
   notifications: boolean;
@@ -47,6 +47,14 @@ export interface NativeAndroidStatus {
   gentleDhikrEnabled?: boolean;
   gentleDhikrIntervalMin?: number;
   nativeVersionName?: string;
+}
+
+export interface NativeHealthStatus {
+  notifications: boolean;
+  exactAlarms: boolean;
+  batteryOptimizationIgnored: boolean;
+  backgroundRestricted: boolean;
+  minutesSinceServiceAlive?: number;
 }
 
 interface ZahedNativePluginInterface {
@@ -77,6 +85,10 @@ interface ZahedNativePluginInterface {
   stopBackgroundService(): Promise<{ ok: boolean }>;
   showFloatingJewel(): Promise<{ ok: boolean; needsPermission?: boolean }>;
   hideFloatingJewel(): Promise<{ ok: boolean }>;
+  scheduleWorshipAlarms(opts: { itemsJson: string }): Promise<{ ok: boolean; count?: number }>;
+  cancelWorshipAlarms(): Promise<{ ok: boolean }>;
+  getHealthStatus(): Promise<NativeHealthStatus>;
+  openHealthFix(opts: { target: string }): Promise<{ ok: boolean }>;
   consumePendingRoute(): Promise<{ route: string }>;
   openExternalAuthUrl(opts: { url: string }): Promise<{ ok: boolean }>;
   consumePendingAuthCallback(): Promise<{ url: string }>;
@@ -155,6 +167,25 @@ export async function reverseGeocodeNativeAndroid(
     return null;
   } catch {
     return null;
+  }
+}
+
+export async function getNativeHealthStatus(): Promise<NativeHealthStatus | null> {
+  if (!isNativeAndroidApk()) return null;
+  try {
+    return await ZahedNative.getHealthStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function openNativeHealthFix(target: string): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.openHealthFix({ target });
+    return Boolean(res?.ok);
+  } catch {
+    return false;
   }
 }
 
@@ -639,6 +670,9 @@ export async function syncAllNativeAndroidWorshipAlerts(
 
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const granted = await ensureAllNativeChannelsAndPermission(opts?.allowPermissionPrompt ?? false);
+    if (!granted) return 0;
+
     const pending = await LocalNotifications.getPending();
     const existingIds = (pending.notifications || [])
       .filter((n) => n.id >= NATIVE_ALERT_ID_BASE && n.id < NATIVE_ALERT_ID_BASE + 800)
@@ -647,9 +681,6 @@ export async function syncAllNativeAndroidWorshipAlerts(
     if (existingIds.length > 0) {
       await LocalNotifications.cancel({ notifications: existingIds });
     }
-
-    const granted = await ensureAllNativeChannelsAndPermission(opts?.allowPermissionPrompt ?? false);
-    if (!granted) return 0;
 
     const now = new Date();
     const nowMs = now.getTime();
@@ -843,6 +874,25 @@ export async function syncAllNativeAndroidWorshipAlerts(
     allAlerts.sort((a, b) => a.fireAtMs - b.fireAtMs);
     const batch = allAlerts.slice(0, MAX_ANDROID_PENDING_ALARMS);
     if (batch.length === 0) return 0;
+
+    // المسار الأصلي: إنذارات أندرويد حقيقية، الحرجة منها setAlarmClock — لا تعتمد على WebView ولا على أي خدمة
+    try {
+      const nativeItems = batch.map((ev, idx) => ({
+        id: NATIVE_ALERT_ID_BASE + idx,
+        fireAtMs: ev.fireAtMs,
+        title: ev.title,
+        body: ev.body,
+        channelId: ev.channelId,
+        route: ev.route,
+        critical: ev.kind === 'adhan' || ev.kind === 'iqamah' || ev.kind === 'ramadan',
+      }));
+      const nativeRes = await ZahedNative.scheduleWorshipAlarms({
+        itemsJson: JSON.stringify(nativeItems),
+      });
+      if (nativeRes?.ok) return nativeRes.count ?? nativeItems.length;
+    } catch {
+      // نسخة APK قديمة أو منصة غير أندرويد: نكمل بالمسار القديم كما هو
+    }
 
     try {
       await LocalNotifications.schedule({

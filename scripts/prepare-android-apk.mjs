@@ -59,6 +59,17 @@ const SERVICE_AND_RECEIVER_XML = `
         </service>
 
         <receiver
+            android:name=".ZahedAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <service
+            android:name=".ZahedKeepAliveJobService"
+            android:enabled="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
             android:name=".ZahedBootReceiver"
             android:enabled="true"
             android:exported="true">
@@ -981,6 +992,16 @@ public class ZahedBackgroundAudioService extends Service {
             } else {
                 am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
             }
+            // إنذار متكرر احتياطي: لو ضاع إنذار واحد بسبب Doze أو قتل جزئي، السلسلة ترجع من نفسه
+            Intent repeatIntent = new Intent(ctx, ZahedBootReceiver.class);
+            repeatIntent.setAction(ACTION_REVIVE_SERVICE);
+            PendingIntent repeatPi = PendingIntent.getBroadcast(ctx, 7787, repeatIntent, flags);
+            am.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + 15 * 60_000L,
+                15 * 60_000L,
+                repeatPi
+            );
         } catch (Exception ignored) {
         }
     }
@@ -1132,6 +1153,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         registerScreenAndPowerRecoveryReceiver();
+        ZahedKeepAliveJobService.schedule(this);
         isRunning = true;
     }
 
@@ -1148,8 +1170,10 @@ public class ZahedBackgroundAudioService extends Service {
         }
         startUnifiedQuietForeground();
         applyStateFromPrefs();
+        getPrefs().edit().putLong("service_last_alive", System.currentTimeMillis()).apply();
         // Refresh every 5 minutes (inside the 10-minute OEM deep-sleep threshold) so notification & jewel stay alive
         scheduleKeepAliveWatchdog(this, 5 * 60_000L);
+        ZahedKeepAliveJobService.schedule(this);
         if (ACTION_GENTLE_DHIKR_TICK.equals(action)) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             boolean screenInteractive = pm == null || pm.isInteractive();
@@ -1163,10 +1187,21 @@ public class ZahedBackgroundAudioService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // User swiped app from Recents or OEM cleaner ran -> keep Jewel & Background Service alive!
         appInForeground = false;
+        try {
+            startUnifiedQuietForeground();
+        } catch (Exception ignored) {
+        }
         scheduleKeepAliveWatchdog(getApplicationContext(), 1500L);
+        ZahedKeepAliveJobService.schedule(getApplicationContext());
         super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        ZahedKeepAliveJobService.schedule(this);
+        scheduleKeepAliveWatchdog(getApplicationContext(), 60_000L);
+        stopSelf(startId);
     }
 
     private SharedPreferences getPrefs() {
@@ -1760,10 +1795,13 @@ public class ZahedBackgroundAudioService extends Service {
         Notification notification = builder.build();
 
         if (Build.VERSION.SDK_INT >= 34) {
-            int fgsType = audioPlaying
-                ? (ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK | ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                : ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
-            startForeground(NOTIFICATION_ID, notification, fgsType);
+            // النوعان معاً دائماً (حتى وقت السكون) حتى تظل الخدمة مصنّفة كخدمة وسائط
+            // في مديري الطاقة في Vivo Funtouch و Samsung One UI، فلا يقتلوها كخدمة خلفية عامة.
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK | ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         } else {
@@ -5278,6 +5316,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
         if (shouldRevive) {
             scheduleKeepAliveWatchdog(getApplicationContext(), 2500L);
+            ZahedKeepAliveJobService.schedule(getApplicationContext());
         }
         super.onDestroy();
     }
@@ -5900,6 +5939,10 @@ public class ZahedBootReceiver extends BroadcastReceiver {
         }
         ZahedBackgroundAudioService.ensureStarted(context);
         ZahedBackgroundAudioService.scheduleKeepAliveWatchdog(context, 5 * 60_000L);
+        try {
+            ZahedWorshipAlarmScheduler.reschedulePersisted(context);
+        } catch (Exception ignored) {
+        }
     }
 }
 `;
@@ -5911,6 +5954,7 @@ public class ZahedBootReceiver extends BroadcastReceiver {
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.ActivityManager;
 import android.app.KeyguardManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -5945,6 +5989,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import org.json.JSONArray;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -6021,6 +6066,96 @@ public class ZahedNativePlugin extends Plugin {
 
     private SharedPreferences getPrefs() {
         return getContext().getSharedPreferences("zahed_native_prefs", Context.MODE_PRIVATE);
+    }
+
+    @PluginMethod
+    public void scheduleWorshipAlarms(PluginCall call) {
+        try {
+            String json = call.getString("itemsJson", "[]");
+            int count = ZahedWorshipAlarmScheduler.schedule(getContext(), new JSONArray(json));
+            call.resolve(new JSObject().put("ok", true).put("count", count));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false).put("count", 0));
+        }
+    }
+
+    @PluginMethod
+    public void cancelWorshipAlarms(PluginCall call) {
+        ZahedWorshipAlarmScheduler.cancelAll(getContext());
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    @PluginMethod
+    public void getHealthStatus(PluginCall call) {
+        Context ctx = getContext();
+        boolean notifications = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+
+        boolean exactAlarms = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            exactAlarms = am != null && am.canScheduleExactAlarms();
+        }
+
+        boolean batteryIgnored = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        }
+
+        boolean backgroundRestricted = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ActivityManager amBg = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+            backgroundRestricted = amBg != null && amBg.isBackgroundRestricted();
+        }
+
+        // نبضة الحياة تُسجّل كل 5 دقائق من onStartCommand؛ نبلّغ عنها فقط لو الخدمة المفروض شغالة
+        long lastAlive = getPrefs().getLong("service_last_alive", 0L);
+        boolean serviceExpected = getPrefs().getBoolean("bg_service_enabled", false)
+            || getPrefs().getBoolean("floating_jewel_enabled", false);
+        long gapMin = (serviceExpected && lastAlive > 0L)
+            ? (System.currentTimeMillis() - lastAlive) / 60000L
+            : -1L;
+
+        JSObject ret = new JSObject();
+        ret.put("notifications", notifications);
+        ret.put("exactAlarms", exactAlarms);
+        ret.put("batteryOptimizationIgnored", batteryIgnored);
+        ret.put("backgroundRestricted", backgroundRestricted);
+        ret.put("minutesSinceServiceAlive", gapMin);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openHealthFix(PluginCall call) {
+        String target = call.getString("target", "");
+        Context ctx = getContext();
+        boolean opened = false;
+        try {
+            if ("notifications".equals(target)) {
+                Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                opened = true;
+            } else if ("alarms".equals(target) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                opened = true;
+            } else if ("battery".equals(target) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                opened = true;
+            } else {
+                opened = openOemPowerSavingSettingsInternal(ctx);
+            }
+        } catch (Exception e) {
+            opened = false;
+        }
+        call.resolve(new JSObject().put("ok", opened));
     }
 
     @PluginMethod
@@ -6405,15 +6540,18 @@ public class ZahedNativePlugin extends Plugin {
     private boolean openOemPowerSavingSettingsInternal(Context ctx) {
         // Try OEM-specific AutoStart / Power Saving Unrestricted screens (Samsung, Xiaomi, Oppo, Vivo, Huawei, OnePlus)
         Intent[] oemIntents = new Intent[]{
+            new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.PurviewTabActivity")),
+            new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager")),
+            new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.lool.activity.ManageBatteryActivity")),
+            new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+            new Intent().setComponent(new ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity")),
             new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
             new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
             new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
             new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
             new Intent().setComponent(new ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-            new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
-            new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
-            new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
-            new Intent().setComponent(new ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity")),
             new Intent().setComponent(new ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")),
         };
         PackageManager pm = ctx.getPackageManager();
@@ -7095,6 +7233,7 @@ public class ZahedNativePlugin extends Plugin {
   const mainActivityJava = `package com.alzahid.encyclopedia;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -7102,6 +7241,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
@@ -7264,7 +7404,24 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         ZahedBackgroundAudioService.setAppInForeground(true);
+        askBatteryExemptionOnce();
         autoArmUnifiedServicesIfAllowed();
+    }
+
+    private void askBatteryExemptionOnce() {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+            SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
+            if (prefs.getBoolean("battery_exemption_asked_v3", false)) return;
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return;
+            prefs.edit().putBoolean("battery_exemption_asked_v3", true).commit();
+            if (pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
     }
 
     private void autoArmUnifiedServicesIfAllowed() {
@@ -7334,10 +7491,271 @@ public class MainActivity extends BridgeActivity {
 }
 `;
 
+  // ZahedAlarmReceiver.java — يطلق تنبيهات العبادات من غير أي عملية أو WebView
+  const alarmReceiverJava = `package com.alzahid.encyclopedia;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.net.Uri;
+import android.os.Build;
+import org.json.JSONObject;
+
+public class ZahedAlarmReceiver extends BroadcastReceiver {
+    public static final String ACTION_WORSHIP_ALERT = "com.alzahid.encyclopedia.ACTION_WORSHIP_ALERT";
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (intent == null) return;
+        String raw = intent.getStringExtra("payload");
+        if (raw == null) return;
+        try {
+            JSONObject o = new JSONObject(raw);
+            String channelId = o.optString("channelId", "alzahid_adhkar_v1");
+            int notifId = o.optInt("id", 41000);
+            ensureChannel(ctx, channelId);
+
+            Intent open = new Intent(ctx, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            String route = o.optString("route", "");
+            if (!route.isEmpty()) open.putExtra("zahed_route", route);
+
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent openPi = PendingIntent.getActivity(ctx, notifId, open, piFlags);
+
+            Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(ctx, channelId)
+                : new Notification.Builder(ctx);
+            b.setContentTitle(o.optString("title", "موسوعة الزاهد"))
+                .setContentText(o.optString("body", ""))
+                .setSmallIcon(R.drawable.ic_stat_zahed)
+                .setAutoCancel(true)
+                .setContentIntent(openPi)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setStyle(new Notification.BigTextStyle().bigText(o.optString("body", "")));
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+            }
+
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(notifId, b.build());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void ensureChannel(Context ctx, String channelId) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null || nm.getNotificationChannel(channelId) != null) return;
+            NotificationChannel ch = new NotificationChannel(
+                channelId,
+                "تنبيهات العبادات — موسوعة الزاهد",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setDescription("الأذان والإقامة وأذكار الصباح والمساء");
+            ch.setShowBadge(true);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if ("alzahid_adhan_v1".equals(channelId)) {
+                ch.setSound(rawSound(ctx, "adhan"), audioAttrs());
+            } else if ("alzahid_adhan_fajr_v1".equals(channelId)) {
+                ch.setSound(rawSound(ctx, "adhan_fajr"), audioAttrs());
+            }
+            ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private AudioAttributes audioAttrs() {
+        return new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+    }
+
+    private Uri rawSound(Context ctx, String name) {
+        return Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/" + name);
+    }
+}
+`;
+
+  // ZahedWorshipAlarmScheduler.java — setAlarmClock للأذان/الإقامة/الصيام، setExactAndAllowWhileIdle للأذكار
+  const worshipAlarmSchedulerJava = `package com.alzahid.encyclopedia;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public final class ZahedWorshipAlarmScheduler {
+    public static final String PREFS = "zahed_native_prefs";
+    private static final String KEY_ITEMS = "scheduled_worship_alarms_json";
+
+    private ZahedWorshipAlarmScheduler() {
+    }
+
+    private static PendingIntent existingPi(Context ctx, int id) {
+        Intent i = new Intent(ctx, ZahedAlarmReceiver.class);
+        i.setAction(ZahedAlarmReceiver.ACTION_WORSHIP_ALERT);
+        int flags = PendingIntent.FLAG_NO_CREATE
+            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getBroadcast(ctx, id, i, flags);
+    }
+
+    public static void cancelAll(Context ctx) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            JSONArray arr = new JSONArray(
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]")
+            );
+            if (am != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    PendingIntent pi = existingPi(ctx, o.optInt("id", 0));
+                    if (pi != null) am.cancel(pi);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static int schedule(Context ctx, JSONArray items) {
+        cancelAll(ctx);
+        if (items == null) return 0;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return 0;
+        long now = System.currentTimeMillis();
+        int count = 0;
+        JSONArray kept = new JSONArray();
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject o = items.optJSONObject(i);
+            if (o == null) continue;
+            long fireAt = o.optLong("fireAtMs", 0L);
+            if (fireAt <= now + 3000L) continue;
+            int id = o.optInt("id", 41000 + i);
+            boolean critical = o.optBoolean("critical", true);
+            try {
+                Intent intent = new Intent(ctx, ZahedAlarmReceiver.class);
+                intent.setAction(ZahedAlarmReceiver.ACTION_WORSHIP_ALERT);
+                intent.putExtra("payload", o.toString());
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, id, intent, piFlags);
+                if (critical) {
+                    Intent show = new Intent(ctx, MainActivity.class);
+                    show.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    PendingIntent showPi = PendingIntent.getActivity(ctx, id, show, piFlags);
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(fireAt, showPi), pi);
+                } else {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fireAt, pi);
+                }
+                kept.put(o);
+                count++;
+            } catch (Exception e) {
+                try {
+                    Intent intent = new Intent(ctx, ZahedAlarmReceiver.class);
+                    intent.setAction(ZahedAlarmReceiver.ACTION_WORSHIP_ALERT);
+                    intent.putExtra("payload", o.toString());
+                    PendingIntent pi = PendingIntent.getBroadcast(ctx, id, intent, piFlags);
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fireAt, pi);
+                    kept.put(o);
+                    count++;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_ITEMS, kept.toString()).apply();
+        } catch (Exception ignored) {
+        }
+        return count;
+    }
+
+    /** بعد إعادة تشغيل الموبايل: الإنذارات بتتمسح من النظام، فبنعيد تسليحها من القائمة المحفوظة بدون فتح التطبيق */
+    public static void reschedulePersisted(Context ctx) {
+        try {
+            String raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]");
+            JSONArray arr = new JSONArray(raw);
+            if (arr.length() > 0) schedule(ctx, arr);
+        } catch (Exception ignored) {
+        }
+    }
+}
+`;
+
+  const keepAliveJobJava = `package com.alzahid.encyclopedia;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+
+public class ZahedKeepAliveJobService extends JobService {
+    public static final int JOB_ID = 4319;
+    private static final long PERIOD_MS = 15 * 60_000L;
+
+    @Override
+    public boolean onStartJob(JobParameters params) {
+        try {
+            ZahedBackgroundAudioService.ensureStarted(this);
+            ZahedBackgroundAudioService.scheduleKeepAliveWatchdog(this, 60_000L);
+        } catch (Exception ignored) {
+        }
+        schedule(this);
+        jobFinished(params, false);
+        return false;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        schedule(this);
+        return true;
+    }
+
+    public static void schedule(Context ctx) {
+        try {
+            JobScheduler js = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (js == null) return;
+            ComponentName cn = new ComponentName(ctx.getPackageName(), ZahedKeepAliveJobService.class.getName());
+            JobInfo.Builder builder = new JobInfo.Builder(JOB_ID, cn)
+                .setPeriodic(PERIOD_MS)
+                .setPersisted(true)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_NONE);
+            js.schedule(builder.build());
+        } catch (Exception ignored) {
+        }
+    }
+}
+`;
+
   fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedBackgroundAudioService.java'), unifiedServiceJava, 'utf8');
   fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedBootReceiver.java'), bootReceiverJava, 'utf8');
   fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedNativePlugin.java'), nativePluginJava, 'utf8');
   fs.writeFileSync(path.join(JAVA_PKG_DIR, 'MainActivity.java'), mainActivityJava, 'utf8');
+  fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedAlarmReceiver.java'), alarmReceiverJava, 'utf8');
+  fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedWorshipAlarmScheduler.java'), worshipAlarmSchedulerJava, 'utf8');
+  fs.writeFileSync(path.join(JAVA_PKG_DIR, 'ZahedKeepAliveJobService.java'), keepAliveJobJava, 'utf8');
 
   console.log(
     '[Al-Zahid APK] Generated 4 unified native Android Java components (Single Quiet Foreground Service + Overlay Jewel + Messenger Dismiss + Boot Receiver + Native Plugin + MainActivity).'
