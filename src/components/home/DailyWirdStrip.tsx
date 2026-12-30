@@ -1,24 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  Clock,
-  Loader2,
-  MoonStar,
-  Share2,
-  Sun,
-} from 'lucide-react';
+import { Check, Loader2, Share2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getHadithOfTheDay } from '../../data/hadithCuratedData';
 import { formatDigits } from '../../lib/arabicDigits';
 import { renderDailyGreetingCardPng } from '../../lib/dailyCardExporter';
 import { getTodayKey } from '../../lib/dailyTasksService';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
-import { DhikrChallengesCard } from '../worship/DhikrChallengesCard';
+import { WorshipCardsGrid } from './WorshipCardsGrid';
 
 const STORAGE_KEY = 'zahed_daily_wird_check_v1';
 
-type WirdItemId =
+export type WirdItemId =
   | 'fajr'
   | 'dhuhr'
   | 'asr'
@@ -28,17 +20,19 @@ type WirdItemId =
   | 'evening_adhkar'
   | 'quran_wird';
 
+export interface WirdItemOption {
+  id: WirdItemId;
+  ar: string;
+  en: string;
+  kind: 'prayer' | 'dhikr' | 'quran';
+}
+
 interface StoredWirdState {
   day: string;
   done: Record<string, boolean>;
 }
 
-const WIRD_ITEMS: Array<{
-  id: WirdItemId;
-  ar: string;
-  en: string;
-  kind: 'prayer' | 'dhikr' | 'quran';
-}> = [
+const WIRD_ITEMS: Array<WirdItemOption> = [
   { id: 'fajr', ar: 'الفجر', en: 'Fajr', kind: 'prayer' },
   { id: 'dhuhr', ar: 'الظهر', en: 'Dhuhr', kind: 'prayer' },
   { id: 'asr', ar: 'العصر', en: 'Asr', kind: 'prayer' },
@@ -203,90 +197,23 @@ export const DailyWirdStrip: React.FC = () => {
       </div>
 
       {/* Slim Emerald-Gold Progress Bar */}
-      <div className="w-full h-2 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
+      <div className="w-full h-1.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
         <div
           className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-[var(--zahed-petrol)] transition-all duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>
 
-      {/* Continuous Dhikr Challenges (Million Salawat ﷺ, Million Istighfar & Custom Dhikr Challenges) */}
-      <DhikrChallengesCard
+      {/* Compact Square Worship Cards Grid with Quick Sheets */}
+      <WorshipCardsGrid
         isAr={isAr}
-        onStartCounting={() =>
-          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })
-        }
+        wirdItems={WIRD_ITEMS}
+        doneMap={doneMap}
+        completedCount={completedCount}
+        totalCount={totalCount}
+        toggleItem={toggleItem}
+        navigate={navigate}
       />
-
-      {/* 8 Compact 1-Tap Daily Checklist Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-        {WIRD_ITEMS.map((item) => {
-          const checked = Boolean(doneMap[item.id]);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="checkbox"
-              aria-checked={checked}
-              onClick={() => toggleItem(item.id)}
-              className={`min-h-[40px] px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
-                checked
-                  ? 'border-emerald-600 bg-emerald-700 text-white dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]/70'
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 ${
-                  checked
-                    ? 'bg-white/25 text-current'
-                    : 'border border-[var(--border-strong)] text-transparent'
-                }`}
-              >
-                <Check className="w-2.5 h-2.5 stroke-[3]" />
-              </span>
-              <span className="leading-snug break-words text-center">{isAr ? item.ar : item.en}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 4 Compact Daily Shortcuts for Immediate Mobile Access */}
-      <div className="pt-1 border-t border-[var(--border-hairline)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold">
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' })}
-          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-[var(--zahed-gold)] shrink-0" />
-          <span>{isAr ? 'فتح المصحف' : 'Open Mushaf'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })}
-          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-[var(--zahed-gold)] shrink-0" />
-          <span>{isAr ? 'مواقيت الصلاة' : 'Prayer Times'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' })
-          }
-          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <Sun className="w-3.5 h-3.5 text-teal-600 dark:text-[var(--zahed-gold)] shrink-0" />
-          <span>{isAr ? 'أذكار الصباح والمساء' : 'Daily Adhkar'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })}
-          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <MoonStar className="w-3.5 h-3.5 text-indigo-600 dark:text-[var(--zahed-gold)] shrink-0" />
-          <span>{isAr ? 'السبحة الإلكترونية' : 'Tasbih Counter'}</span>
-        </button>
-      </div>
     </section>
   );
 };

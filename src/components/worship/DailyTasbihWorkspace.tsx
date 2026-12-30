@@ -1364,10 +1364,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
   // Challenge Mode Tap Handler — reuses exact same bead/heart feedback, increments ONLY selected challenge (never Wird!)
   const handleChallengeTap = useCallback(() => {
     if (!selectedChallenge) return;
-    unlockAudioContext();
-
-    const nextCount = selectedChallenge.count + 1;
+    const updatedChallenges = recordDirectChallengeTap(selectedChallenge.id, 1);
+    const freshChallenge = updatedChallenges.find((c) => c.id === selectedChallenge.id) || null;
+    setDhikrChallenges(updatedChallenges);
+    const nextCount = freshChallenge ? freshChallenge.count : selectedChallenge.count + 1;
     const earnedNewStar = nextCount > 0 && nextCount % 1000 === 0;
+    unlockAudioContext();
     const inHeartMode = tasbihVisualMode === 'heart';
     const canPlaySound = prefs.soundEnabled && !heartSensory.silentMode;
 
@@ -1422,7 +1424,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
       triggerGentleVibration(heartSensory.gentleVibrate, earnedNewStar ? [20, 45, 25] : 14);
     }
 
-    setDhikrChallenges(recordDirectChallengeTap(selectedChallenge.id, 1));
     scheduleUnifiedPrefsNativeSync(undefined, 600);
   }, [
     beadCountNumControls,
@@ -1458,6 +1459,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
       },
     }));
   }, [activeItem]);
+
+  const handleChallengeReset = useCallback(() => {
+    if (!selectedChallenge) return;
+    setDhikrChallenges(updateDhikrChallenge(selectedChallenge.id, { count: 0, todayCount: 0 }));
+    scheduleUnifiedPrefsNativeSync(undefined, 600);
+  }, [selectedChallenge]);
 
   // Change target for current dhikr (preset or custom)
   const handleSetTarget = useCallback(
@@ -2763,9 +2770,16 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 completedWord={ui.completedWord}
                 showCompletionBanner={!isChallengeMode && showHeartCompletionBanner}
                 onTapHeart={effectiveTapHandler}
-                onRepeat={handleResetCurrent}
+                onRepeat={isChallengeMode ? handleChallengeReset : handleResetCurrent}
                 onNextDhikr={() => {
                   setShowHeartCompletionBanner(false);
+                  if (isChallengeMode) {
+                    const list = dhikrChallenges;
+                    const idx = list.findIndex((c) => c.id === selectedChallenge?.id);
+                    const next = list[(idx + 1 + list.length) % list.length];
+                    if (next) setActiveChallengeId(next.id);
+                    return;
+                  }
                   handleStepItem(1);
                 }}
                 onDismissCompletion={() => setShowHeartCompletionBanner(false)}

@@ -412,19 +412,19 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
             <feDropShadow dx="0" dy="2.8" stdDeviation="2.4" floodColor="#071A14" floodOpacity="0.42" />
           </filter>
 
-          {/* Outer sculpted gold disc bevel (bright warm antique gold top-left -> deep bronze bottom-right) */}
+          {/* Outer sculpted emerald disc bevel */}
           <linearGradient id="zwm-outer-rim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E9CC7D" />
-            <stop offset="32%" stopColor="#CFA045" />
-            <stop offset="72%" stopColor="#9C6F22" />
-            <stop offset="100%" stopColor="#65440F" />
+            <stop offset="0%" stopColor="#2F8A6C" />
+            <stop offset="32%" stopColor="#17604A" />
+            <stop offset="72%" stopColor="#0B3A2C" />
+            <stop offset="100%" stopColor="#06251B" />
           </linearGradient>
 
           {/* Secondary raised inner bevel collar */}
           <linearGradient id="zwm-bevel-ring" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#DFBA63" />
-            <stop offset="48%" stopColor="#B8872F" />
-            <stop offset="100%" stopColor="#775114" />
+            <stop offset="0%" stopColor="#3A9B7A" />
+            <stop offset="48%" stopColor="#1C6B52" />
+            <stop offset="100%" stopColor="#0D4030" />
           </linearGradient>
 
           {/* Recessed dark emerald interior cavity */}
@@ -466,9 +466,9 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
           </linearGradient>
         </defs>
 
-        {/* Rounded-edge gold medallion disc with raised bevel & soft shadow */}
+        {/* Rounded-edge emerald medallion disc with raised bevel & soft shadow */}
         <g filter="url(#zwm-drop)">
-          {/* Outer rounded-edge gold medallion body */}
+          {/* Outer rounded-edge medallion body */}
           <rect
             x="5"
             y="5"
@@ -477,7 +477,7 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
             rx="19"
             fill="url(#zwm-outer-rim)"
           />
-          {/* Raised top-left warm edge & bottom-right shadow bevel */}
+          {/* Raised top-left warm gold edge & inner bevel */}
           <rect
             x="6.2"
             y="6.2"
@@ -486,8 +486,8 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
             rx="17.8"
             fill="none"
             stroke="#E7CA7E"
-            strokeOpacity="0.58"
-            strokeWidth="1.15"
+            strokeOpacity="0.95"
+            strokeWidth="1.5"
           />
           <rect
             x="7.8"
@@ -496,7 +496,7 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
             height="48.4"
             rx="16.2"
             fill="url(#zwm-bevel-ring)"
-            stroke="#6C4912"
+            stroke="#C9A24A"
             strokeOpacity="0.5"
             strokeWidth="0.9"
           />
@@ -521,75 +521,78 @@ const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
             strokeLinecap="round"
           />
 
-          {/* Small golden crescent at top of cavity (embossed shadow + sculpted body) */}
+          {/* Small golden crescent accent at top-right of cavity */}
           <path
             d="M32.4 16.4 C29.3 16.8 27.1 19.5 27.5 22.6 C27.9 25.6 30.7 27.7 33.8 27.2 C35.1 27 36.2 26.3 37 25.3 C35.2 25.5 33.5 24.4 33.1 22.6 C32.7 20.8 33.6 19.1 35.1 18.2 C34.3 17 33.4 16.3 32.4 16.4 Z"
-            transform="translate(0.9 1.2)"
+            transform="translate(24.46 6.12) scale(0.6)"
             fill="#041812"
             fillOpacity="0.58"
           />
           <path
             d="M32.4 16.4 C29.3 16.8 27.1 19.5 27.5 22.6 C27.9 25.6 30.7 27.7 33.8 27.2 C35.1 27 36.2 26.3 37 25.3 C35.2 25.5 33.5 24.4 33.1 22.6 C32.7 20.8 33.6 19.1 35.1 18.2 C34.3 17 33.4 16.3 32.4 16.4 Z"
+            transform="translate(23.56 4.92) scale(0.6)"
             fill="url(#zwm-crescent-gold)"
             stroke="#7B5516"
-            strokeWidth="0.65"
+            strokeWidth="0.5"
             strokeLinejoin="round"
           />
 
-          {/* Open 2-page book at bottom of cavity */}
-          {/* Recessed book shadow */}
-          <path
-            d="M17.5 34.4 C21.8 32.2 27.6 32.3 32 34.8 C36.4 32.3 42.2 32.2 46.5 34.4 L46.5 45.2 C42.1 43.3 36.4 43.4 32 45.8 C27.6 43.4 21.9 43.3 17.5 45.2 Z"
-            transform="translate(0.8 1.5)"
-            fill="#031510"
-            fillOpacity="0.62"
-          />
-          {/* Book lower cover rim */}
-          <path
-            d="M17.2 44.3 C21.7 42.6 27.5 42.8 32 45.2 C36.5 42.8 42.3 42.6 46.8 44.3 L46.2 46.5 C41.9 44.9 36.5 45.1 32 47.4 C27.5 45.1 22.1 44.9 17.8 46.5 Z"
-            fill="url(#zwm-book-base)"
-          />
-          {/* Left sculpted page */}
-          <path
-            d="M17.8 33.2 C22.1 31.1 27.8 31.3 31.8 33.9 L31.8 44.6 C27.6 42.4 22.1 42.2 17.8 44.1 Z"
-            fill="url(#zwm-book-left)"
-            stroke="#785315"
-            strokeWidth="0.7"
-            strokeLinejoin="round"
-          />
-          {/* Right sculpted page */}
-          <path
-            d="M46.2 33.2 C41.9 31.1 36.2 31.3 32.2 33.9 L32.2 44.6 C36.4 42.4 41.9 42.2 46.2 44.1 Z"
-            fill="url(#zwm-book-right)"
-            stroke="#6C4911"
-            strokeWidth="0.7"
-            strokeLinejoin="round"
-          />
-          {/* Center book spine groove */}
-          <line
-            x1="32"
-            y1="33.8"
-            x2="32"
-            y2="45"
-            stroke="#5D3E0D"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          {/* Subtle carved text lines on both pages */}
-          <path
-            d="M21 36.2 C23.6 35.4 26.8 35.6 29.2 36.6 M21 39.2 C23.6 38.4 26.8 38.6 29.2 39.6"
-            stroke="#6F4C13"
-            strokeOpacity="0.65"
-            strokeWidth="1"
-            strokeLinecap="round"
-          />
-          <path
-            d="M34.8 36.6 C37.2 35.6 40.4 35.4 43 36.2 M34.8 39.6 C37.2 38.6 40.4 38.4 43 39.2"
-            stroke="#5F3F0E"
-            strokeOpacity="0.65"
-            strokeWidth="1"
-            strokeLinecap="round"
-          />
+          {/* Open 2-page book centered prominently in cavity */}
+          <g transform="translate(-5.76 -6.75) scale(1.18)">
+            {/* Recessed book shadow */}
+            <path
+              d="M17.5 34.4 C21.8 32.2 27.6 32.3 32 34.8 C36.4 32.3 42.2 32.2 46.5 34.4 L46.5 45.2 C42.1 43.3 36.4 43.4 32 45.8 C27.6 43.4 21.9 43.3 17.5 45.2 Z"
+              transform="translate(0.8 1.5)"
+              fill="#031510"
+              fillOpacity="0.62"
+            />
+            {/* Book lower cover rim */}
+            <path
+              d="M17.2 44.3 C21.7 42.6 27.5 42.8 32 45.2 C36.5 42.8 42.3 42.6 46.8 44.3 L46.2 46.5 C41.9 44.9 36.5 45.1 32 47.4 C27.5 45.1 22.1 44.9 17.8 46.5 Z"
+              fill="url(#zwm-book-base)"
+            />
+            {/* Left sculpted page */}
+            <path
+              d="M17.8 33.2 C22.1 31.1 27.8 31.3 31.8 33.9 L31.8 44.6 C27.6 42.4 22.1 42.2 17.8 44.1 Z"
+              fill="url(#zwm-book-left)"
+              stroke="#785315"
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            {/* Right sculpted page */}
+            <path
+              d="M46.2 33.2 C41.9 31.1 36.2 31.3 32.2 33.9 L32.2 44.6 C36.4 42.4 41.9 42.2 46.2 44.1 Z"
+              fill="url(#zwm-book-right)"
+              stroke="#6C4911"
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            {/* Center book spine groove */}
+            <line
+              x1="32"
+              y1="33.8"
+              x2="32"
+              y2="45"
+              stroke="#5D3E0D"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+            {/* Subtle carved text lines on both pages */}
+            <path
+              d="M21 36.2 C23.6 35.4 26.8 35.6 29.2 36.6 M21 39.2 C23.6 38.4 26.8 38.6 29.2 39.6"
+              stroke="#6F4C13"
+              strokeOpacity="0.65"
+              strokeWidth="1"
+              strokeLinecap="round"
+            />
+            <path
+              d="M34.8 36.6 C37.2 35.6 40.4 35.4 43 36.2 M34.8 39.6 C37.2 38.6 40.4 38.4 43 39.2"
+              stroke="#5F3F0E"
+              strokeOpacity="0.65"
+              strokeWidth="1"
+              strokeLinecap="round"
+            />
+          </g>
         </g>
       </svg>
     </span>
